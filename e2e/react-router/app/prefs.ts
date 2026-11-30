@@ -6,4 +6,6 @@ export const prefs = definePrefs({
   sidebar: pref.boolean().default(true).reflect('data-sidebar'),
   density: pref.enum(['compact', 'cozy']).default('cozy').reflect('data-density'),
   pageSize: pref.number().default(25),
+  // written on the server only, by the action of routes/server-write.tsx
+  locale: pref.string(),
 });
