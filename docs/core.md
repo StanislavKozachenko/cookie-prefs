@@ -35,6 +35,8 @@ response.cookies.set(prefs.density.toCookie('compact'))
 
 Clearing is `reset()`, never `set(undefined)`. `set()` and `reset()` do nothing on the server and `get()` returns the default there: use `read()` or `getPrefs()` instead.
 
+Browsers drop a cookie they do not accept without an error, and `set()` then changes nothing: a name and value over 4096 bytes together (the value is URI-encoded, so JSON grows about threefold: keep `pref.json` values small), a `__Host-` prefix, `SameSite=None` or `Partitioned` without `Secure`, a `domain` the page is not on. A cookie of the same name from a longer `path` or another `domain` can also hide the one just written. In development `set()` reads the cookie back and warns once per pref when it does not hold the written value; production builds carry no check.
+
 Treat the values you read as read-only. In the browser `get()` and `read()` return the same object for the same cookie to every caller (that keeps `usePref` from re-rendering), so mutating a `json` or `custom` value changes it for everyone until the cookie changes; copy it and `set()` the copy instead. On the server every `read()` parses again, so one request never sees another's value. A `.default()` value is returned as is, on the server too: never mutate it.
 
 `subscribe()` listeners run synchronously, in subscription order, and only when the value changed. A listener that throws does not stop the others and never makes `set()` throw; its error is thrown again from a timer, so it still reaches `window.onerror` and error monitoring. Subscribing the same function twice registers it once.

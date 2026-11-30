@@ -117,10 +117,23 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
     }
   };
 
+  let rejected = false;
   const write = (value?: string) => {
     try {
       document.cookie = serialize(attrs, value);
       post();
+      // Dev only (dropped from production builds). Browsers drop a cookie they do not
+      // accept without an error, so the write is read back: the stored text is the value
+      // as `serialize` encodes it (lone surrogates replaced).
+      if (typeof process == 'object' && process.env.NODE_ENV != 'production' && !rejected && value != null) {
+        const text = (value as unknown as { toWellFormed?(): string }).toWellFormed?.() ?? value;
+        if (rawOf(document.cookie, name) !== text) {
+          rejected = true;
+          console.warn(
+            `cookie-prefs: ${key}.set() wrote a cookie that does not read back: the browser dropped it, or another cookie named ${name} hides it. Browsers drop a cookie whose name and value exceed 4096 bytes (here ${name.length + encodeURIComponent(text).length}), one with a __Host- prefix, SameSite=None or Partitioned but no Secure, and one for a domain or path this page is not on.`,
+          );
+        }
+      }
     } catch {
       // sandboxed iframe (`document.cookie` throws), or a lone surrogate without
       // `toWellFormed` (see `serialize`): nothing is written
