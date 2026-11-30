@@ -2,9 +2,9 @@
 
 ## Where the project is
 
-cookie-prefs is at 0.1.3 on npm. The core, `cookie-prefs/react`, `cookie-prefs/script`, `cookie-prefs/next` and the theme entries are implemented. The next release will be 0.2.0, because moving `prefsScript` to `cookie-prefs/script` (#78) is a breaking change. Until 1.0 the API can still change in a minor release, even though [design.md](design.md) calls the public types final.
+cookie-prefs 0.2 is on npm. The core, `cookie-prefs/react`, `cookie-prefs/script`, `cookie-prefs/next` and the theme entries are implemented. 0.2.0 was a minor release because moving `prefsScript` to `cookie-prefs/script` (#78) is a breaking change; what each release holds is in the [changelog](../CHANGELOG.md). Until 1.0 the API can still change in a minor release, even though [design.md](design.md) calls the public types final.
 
-## Done since 0.1.3
+## Shipped in 0.2.0
 
 - [x] `prefsScript` moved from `cookie-prefs` to `cookie-prefs/script`, which gave the core size headroom (#78)
 - [x] Renamed enum values migrate with `.migrate()` (#85)
@@ -12,7 +12,8 @@ cookie-prefs is at 0.1.3 on npm. The core, `cookie-prefs/react`, `cookie-prefs/s
 - [x] SSR outside Next.js is covered by a React Router 7 app in the end-to-end suite (#88)
 - [x] The stored theme can be read on the server with `readTheme` and `getTheme` (#89)
 - [x] `<meta name="theme-color">` follows the theme with the opt-in `ThemeColor` from `cookie-prefs/theme/color` (#90)
-- [x] Several prefs in one hook with `usePrefs` from `cookie-prefs/react` (#93)
+- [x] Several prefs in one hook with `usePrefs` from `cookie-prefs/react` (#93, #100)
+- [x] Cross-tab sync without `CookieStore` no longer leaves the other tab stale when the `BroadcastChannel` message outruns the cookie (#101)
 
 ## Before 1.0
 
