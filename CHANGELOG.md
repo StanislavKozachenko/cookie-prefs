@@ -10,6 +10,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.2.1] - 2026-11-30
+
+### Added
+
+- warn in development when the browser drops a written cookie (#113)
+
+### Changed
+
+- bring the roadmap up to 0.2.0 (#117)
+- show how to write a pref with a set-cookie header (#115)
+- bump the demo to the released version after a release (#105)
+
+---
+
 ## [0.2.0] - 2026-11-19
 
 ### Breaking
