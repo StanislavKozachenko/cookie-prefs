@@ -30,7 +30,7 @@ const stop = prefs.density.subscribe((density) => {}) // returns an unsubscribe 
 // On any server (request handler, middleware, Remix loader, Astro)
 const values = readPrefs(prefs, request.headers.get('cookie')) // { density, columns }, typed
 prefs.density.read(request.cookies)         // one pref; accepts a header string, a cookie store or a map
-response.cookies.set(prefs.density.toCookie('compact'))
+response.cookies.set(prefs.density.toCookie('compact')) // Next.js; for Express and plain headers see below
 ```
 
 Clearing is `reset()`, never `set(undefined)`. `set()` and `reset()` do nothing on the server and `get()` returns the default there: use `read()` or `getPrefs()` instead.
@@ -49,6 +49,28 @@ Other tabs' writes reach subscribers at once (CookieStore `change` events, or a 
 const { name, value, maxAge, ...options } = prefs.density.toCookie('compact')
 res.cookie(name, value, { ...options, maxAge: maxAge * 1000 })
 ```
+
+A handler that returns a Fetch `Response` (a React Router or Remix action, Hono, a Worker) has no cookie API to pass that object to, only headers. Write the `Set-Cookie` header from the same fields, encoding the value:
+
+```ts
+import type { CookieInit } from 'cookie-prefs'
+
+const setCookie = ({ name, value, path, maxAge, sameSite, domain, secure, partitioned }: CookieInit) =>
+  `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAge}; SameSite=${sameSite}` +
+  (domain ? `; Domain=${domain}` : '') +
+  (secure ? '; Secure' : '') +
+  (partitioned ? '; Partitioned' : '')
+
+// React Router action
+export async function action({ request }: Route.ActionArgs) {
+  const form = await request.formData()
+  const headers = new Headers()
+  headers.append('Set-Cookie', setCookie(prefs.locale.toCookie(String(form.get('locale')))))
+  return data(null, { headers })
+}
+```
+
+`name` is already encoded and the other fields need no encoding. Each cookie is a header of its own: call `headers.append` once per pref, never join them with commas. `toCookie()` sets `secure` only when the pref's options do, so on a server add `secure: true` there for an HTTPS-only site (`SameSite=None`, `Partitioned` and a `__Host-` prefix require it). React Router calls the loaders again after an action, and that request already carries the new cookie; hooks on the page follow as described in [Server writes and hooks](nextjs.md#server-writes-and-hooks). The `server-write` route of [`e2e/react-router/`](../e2e/react-router/) does exactly this.
 
 ## Renamed enum values
 
