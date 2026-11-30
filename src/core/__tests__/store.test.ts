@@ -122,6 +122,113 @@ describe('sandboxed iframe (document.cookie throws)', () => {
   });
 });
 
+describe('a write the browser drops', () => {
+  /** Drop writes whose name and value exceed 4096 bytes, like browsers do. */
+  const limit = () => {
+    const desc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie')!;
+    Object.defineProperty(document, 'cookie', {
+      configurable: true,
+      get: () => desc.get!.call(document),
+      set: (v: string) => {
+        if (v.split(';')[0]!.length <= 4097) desc.set!.call(document, v);
+      },
+    });
+  };
+
+  it('warns in development, naming the pref and the size', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prefs = make();
+    limit();
+    const listener = vi.fn();
+    const off = prefs.columns.subscribe(listener);
+    prefs.columns.set(Array.from({ length: 400 }, (_, i) => `column-${i}`));
+    expect(prefs.columns.get()).toEqual([]);
+    expect(listener).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toMatch(/columns\.set\(\).*does not read back.*4096 bytes \(here 7500\)/);
+    off();
+    warn.mockRestore();
+  });
+
+  it('warns once per pref', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prefs = make();
+    limit();
+    prefs.locale.set('x'.repeat(5000));
+    prefs.locale.set('y'.repeat(5000));
+    prefs.columns.set(Array.from({ length: 400 }, (_, i) => `column-${i}`));
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0]![0]).toMatch(/locale\.set\(\).*\(here 5006\)/);
+    expect(warn.mock.calls[1]![0]).toMatch(/columns\.set\(\)/);
+    warn.mockRestore();
+  });
+
+  it('warns when another cookie of the same name hides the written one', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prefs = make();
+    // a cookie from a longer path comes first in `document.cookie` and wins
+    Object.defineProperty(document, 'cookie', { configurable: true, get: () => 'locale=fr; locale=de', set: () => {} });
+    prefs.locale.set('de');
+    expect(prefs.locale.get()).toBe('fr');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toMatch(/another cookie named locale hides it/);
+    warn.mockRestore();
+  });
+
+  it('says nothing for a write that is kept, an updater, a re-write or reset()', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prefs = make();
+    limit();
+    prefs.theme.set('dark');
+    prefs.theme.set((t) => t);
+    prefs.sidebar.set(false);
+    prefs.pageSize.set(-1.5e21);
+    prefs.locale.set('');
+    prefs.locale.set(' "de AT"; é=中😀 ');
+    prefs.locale.set('x'.repeat(4090 - 'locale='.length));
+    prefs.columns.set(['a', 'b;c', '"']);
+    prefs.columns.reset();
+    prefs.locale.reset();
+    expect(prefs.locale.get()).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('says nothing for a lone surrogate stored as U+FFFD', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prefs = make();
+    prefs.locale.set('😀abc'.slice(1));
+    expect(prefs.locale.get()).toBe('�abc');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('says nothing in a sandboxed iframe beyond the get() warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prefs = make();
+    const denied = () => {
+      throw new DOMException('The document is sandboxed and lacks the "allow-same-origin" flag.', 'SecurityError');
+    };
+    Object.defineProperty(document, 'cookie', { configurable: true, get: denied, set: denied });
+    prefs.locale.set('de');
+    prefs.locale.set('fr');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toMatch(/locale\.get\(\)/);
+    warn.mockRestore();
+  });
+
+  it('says nothing in production', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prefs = make();
+    limit();
+    prefs.locale.set('x'.repeat(5000));
+    expect(prefs.locale.get()).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
 describe('lone surrogates', () => {
   const text = '😀abc'.slice(1); // lone low surrogate, e.g. a truncated input
 

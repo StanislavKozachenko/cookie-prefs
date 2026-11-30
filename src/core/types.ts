@@ -209,7 +209,12 @@ export interface Pref<T, V = T> {
    * shared with every other reader: treat json and custom values as read-only.
    */
   get(): V;
-  /** Write the cookie in the browser and notify subscribers in this and other tabs. No-op on the server. */
+  /**
+   * Write the cookie in the browser and notify subscribers in this and other tabs. No-op
+   * on the server. Browsers silently drop a cookie they do not accept (name and value
+   * over 4096 bytes, `SameSite=None` without `Secure`): the value then stays as it was,
+   * and in development `set()` warns once per pref.
+   */
   set(value: T | ((prev: V) => T)): void;
   /** Delete the cookie, so the value goes back to the default. No-op on the server. */
   reset(): void;
