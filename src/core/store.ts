@@ -118,6 +118,7 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
   };
 
   let rejected = false;
+  let insecure = false;
   const write = (value?: string) => {
     try {
       document.cookie = serialize(attrs, value);
@@ -165,7 +166,25 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
       };
     },
     read,
-    toCookie: (value: unknown) => ({ ...attrs, value: def.s(value) }),
+    toCookie: (value: unknown) => {
+      // Dev only (dropped from production builds), and only without a DOM: a browser write
+      // adds `Secure` on `https:` pages, a server write has nothing to go by. Browsers drop
+      // such a `Set-Cookie` without telling the server, so say it here.
+      if (
+        typeof process == 'object' &&
+        process.env.NODE_ENV != 'production' &&
+        typeof document == 'undefined' &&
+        !insecure &&
+        !(attrs as CookieOptions).secure &&
+        ((attrs as CookieOptions).sameSite == 'none' || /^__(Host|Secure)-/i.test(name))
+      ) {
+        insecure = true;
+        console.warn(
+          `cookie-prefs: ${key}.toCookie() builds a cookie that browsers drop: SameSite=None and the __Host- and __Secure- name prefixes need Secure. Set secure: true in .options() or definePrefs().`,
+        );
+      }
+      return { ...attrs, value: def.s(value) };
+    },
   };
   // Non-enumerable: not copied by spreads, not part of the public types.
   if (targets)

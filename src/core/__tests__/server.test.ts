@@ -87,6 +87,40 @@ describe('without a DOM', () => {
     expect(shared.columns.read({ columns: '["a"]' })).toEqual(['a']);
   });
 
+  it('toCookie() warns once per pref in development for a cookie that needs Secure and has none', () => {
+    const shared = definePrefs({
+      a: pref.string().options({ sameSite: 'none' }),
+      b: pref.string().options({ name: '__Host-b' }),
+      c: pref.string().options({ name: '__secure-c' }),
+    });
+    expect(shared.a.toCookie('1')).toStrictEqual({ name: 'a', value: '1', path: '/', maxAge: 34560000, sameSite: 'none' });
+    shared.a.toCookie('2');
+    shared.b.toCookie('1');
+    shared.c.toCookie('1');
+    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn.mock.calls[0]![0]).toMatch(/a\.toCookie\(\).*browsers drop.*secure: true/);
+    expect(warn.mock.calls[1]![0]).toMatch(/b\.toCookie\(\)/);
+    expect(warn.mock.calls[2]![0]).toMatch(/c\.toCookie\(\)/);
+  });
+
+  it('toCookie() says nothing when Secure is set, is not needed, or in production', () => {
+    const ok = definePrefs(
+      {
+        a: pref.string().options({ sameSite: 'none' }),
+        b: pref.string().options({ name: '__Host-b' }),
+        c: pref.string().options({ sameSite: 'strict', partitioned: true, secure: false }),
+        d: pref.string().options({ name: 'x__Host-d' }),
+      },
+      { secure: true },
+    );
+    for (const p of Object.values(ok)) p.toCookie('1');
+    expect(ok.a.toCookie('1').secure).toBe(true);
+    prefs.locale.toCookie('de');
+    vi.stubEnv('NODE_ENV', 'production');
+    definePrefs({ a: pref.string().options({ sameSite: 'none' }) }).a.toCookie('1');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('builds cookies and the inline script', () => {
     expect(prefs.locale.toCookie('de')).toMatchObject({ name: 'locale', value: 'de' });
     expect(prefsScript(prefs)).toContain('\\"theme\\"');

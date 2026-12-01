@@ -70,7 +70,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 ```
 
-`name` is already encoded and the other fields need no encoding. Each cookie is a header of its own: call `headers.append` once per pref, never join them with commas. `toCookie()` sets `secure` only when the pref's options do, so on a server add `secure: true` there for an HTTPS-only site (`SameSite=None`, `Partitioned` and a `__Host-` prefix require it). React Router calls the loaders again after an action, and that request already carries the new cookie; hooks on the page follow as described in [Server writes and hooks](nextjs.md#server-writes-and-hooks). The `server-write` route of [`e2e/react-router/`](../e2e/react-router/) does exactly this.
+`name` is already encoded and the other fields need no encoding. Each cookie is a header of its own: call `headers.append` once per pref, never join them with commas. `toCookie()` sets `secure` only when the pref's options do, so on a server add `secure: true` there for an HTTPS-only site. `SameSite=None` and the `__Host-` and `__Secure-` prefixes require it: browsers drop such a cookie without `Secure` and the server is never told, so in development `toCookie()` warns once per pref when it builds one on the server. `Partitioned` needs `Secure` too. React Router calls the loaders again after an action, and that request already carries the new cookie; hooks on the page follow as described in [Server writes and hooks](nextjs.md#server-writes-and-hooks). The `server-write` route of [`e2e/react-router/`](../e2e/react-router/) does exactly this.
 
 ## Renamed enum values
 
