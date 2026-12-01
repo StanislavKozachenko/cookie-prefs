@@ -217,6 +217,14 @@ describe('a write the browser drops', () => {
     warn.mockRestore();
   });
 
+  it('toCookie() says nothing in the browser, where a write adds Secure on https', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { a } = definePrefs({ a: pref.string().options({ sameSite: 'none', name: '__Host-a' }) });
+    expect(a.toCookie('1').secure).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('says nothing in production', () => {
     vi.stubEnv('NODE_ENV', 'production');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

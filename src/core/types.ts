@@ -19,7 +19,9 @@ export interface CookieOptions {
   sameSite?: CookieSameSite | undefined;
   /**
    * Send only over HTTPS. When unset, browser writes add `Secure` on `https:` pages
-   * and `toCookie()` omits it.
+   * and `toCookie()` omits it. Set it for `sameSite: 'none'` and for a `__Host-` or
+   * `__Secure-` name written on the server: browsers drop those cookies without it
+   * (`toCookie()` warns in development).
    */
   secure?: boolean | undefined;
   /** CHIPS partitioned cookie. @default false */
