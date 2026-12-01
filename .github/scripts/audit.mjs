@@ -4,12 +4,8 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 
-const ALLOWED = {
-  // picomatch ReDoS. Every release up to the latest (4.0.7) is affected and there is no patched
-  // version. A transitive dev dependency only (vitest, tsup, typescript-eslint): the published
-  // package has no runtime dependencies. Remove once a fixed picomatch is released.
-  'GHSA-fc5q-39xc-vjpf': 'picomatch: no patched version, dev dependency only',
-};
+// None at the moment. An entry is `'GHSA-xxxx-xxxx-xxxx': 'package: why it cannot be fixed yet'`.
+const ALLOWED = {};
 const FAILING = new Set(['high', 'critical']);
 
 const print = (line) => process.stdout.write(`${line}\n`);
