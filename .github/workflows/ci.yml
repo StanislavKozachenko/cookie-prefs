@@ -6,9 +6,56 @@ on:
   pull_request:
     branches: [main]
 
+# A new push to a pull request replaces its run; runs on `main` are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Which areas a pull request touches, so jobs that its files cannot affect are skipped:
+  #   package  anything but docs, `demo/` and `e2e/`: the matrix, the audit, React 18 and the e2e jobs
+  #   e2e      `e2e/`: the e2e jobs
+  #   demo     `demo/` (it installs cookie-prefs from npm, not from `src/`): the demo job
+  # Markdown, `docs/`, LICENSE and the GitHub templates belong to no area. Workflows and their scripts count as
+  # every area, and so does a push to `main` or a file list that could not be read. `CI ok` checks the outcome.
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      package: ${{ steps.areas.outputs.package }}
+      e2e: ${{ steps.areas.outputs.e2e }}
+      demo: ${{ steps.areas.outputs.demo }}
+    steps:
+      - name: Sort the changed files into areas
+        id: areas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          package=false e2e=false demo=false
+          if [ -z "$PR" ] || ! files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename') || [ -z "$files" ]; then
+            package=true e2e=true demo=true
+          else
+            while IFS= read -r file; do
+              case "$file" in
+                .github/workflows/* | .github/scripts/*) package=true e2e=true demo=true ;;
+                *.md | docs/* | LICENSE | .github/* | .claude/*) ;;
+                demo/*) demo=true ;;
+                e2e/*) e2e=true ;;
+                *) package=true e2e=true ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "package=$package e2e=$e2e demo=$demo"
+          { echo "package=$package"; echo "e2e=$e2e"; echo "demo=$demo"; } >> "$GITHUB_OUTPUT"
+
   test:
     name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -33,6 +80,8 @@ jobs:
 
   audit:
     name: Dependency audit
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -47,6 +96,8 @@ jobs:
 
   react-18:
     name: React 18 compatibility
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -66,6 +117,8 @@ jobs:
   # Dependabot bump of @playwright/test moves the image with it.
   playwright:
     name: Playwright version
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -84,7 +137,8 @@ jobs:
 
   e2e:
     name: E2E on Next ${{ matrix.next }}
-    needs: playwright
+    needs: [changes, playwright]
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The runner's user (1001) owns the workspace and $HOME, which Firefox requires; --ipc=host keeps Chromium from
@@ -140,7 +194,8 @@ jobs:
 
   e2e-react-router:
     name: E2E on React Router 7
-    needs: playwright
+    needs: [changes, playwright]
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The same image and options as the `e2e` job.
@@ -186,6 +241,8 @@ jobs:
 
   demo:
     name: Demo app
+    needs: changes
+    if: needs.changes.outputs.demo == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -203,6 +260,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+  # Informational, never red: a pull request cannot fix "nothing to release yet" (a demo bump or a Dependabot
+  # update right after a release), and the Release workflow refuses to run in that state before it publishes.
   changelog-check:
     name: CHANGELOG pre-check
     runs-on: ubuntu-latest
@@ -213,29 +272,45 @@ jobs:
           fetch-depth: 0
 
       - name: Check for releasable commits since last tag
+        env:
+          # the commit a squash merge of this pull request adds
+          TITLE: ${{ github.event.pull_request.title }}
         run: |
           LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
           RANGE="${LAST_TAG:+${LAST_TAG}..}HEAD"
 
-          HAS=$(git log $RANGE --pretty=format:"%s" \
-            | grep -qE "^(feat|fix|refactor|perf|docs|ci)(\([^)]+\))?!?:" && echo yes || echo no)
-
-          if [ "$HAS" = "no" ]; then
-            echo "::error::No releasable commits (feat/fix/refactor/perf/docs/ci) found since ${LAST_TAG:-the beginning}. The next release run would emit an empty CHANGELOG. Add at least one commit with a conventional prefix."
-            exit 1
+          if { git log $RANGE --pretty=format:"%s"; echo; echo "$TITLE"; } \
+            | grep -qE "^(feat|fix|refactor|perf|docs|ci)(\([^)]+\))?!?:"; then
+            echo "Releasable commits found since ${LAST_TAG:-the beginning}, this pull request included: the Release workflow will generate a non-empty CHANGELOG."
+          else
+            echo "::notice::No releasable commits (feat/fix/refactor/perf/docs/ci) since ${LAST_TAG:-the beginning}, this pull request included. The Release workflow will not run until one lands."
           fi
 
-          echo "Releasable commits found since ${LAST_TAG:-the beginning} — release workflow will generate a non-empty CHANGELOG."
-
+  # The one required check. A job passes when it succeeded, or when it was skipped because the pull request does
+  # not touch its area; a job that was skipped, cancelled or failed for any other reason fails the check.
   ci-ok:
     name: CI ok
     runs-on: ubuntu-latest
-    needs: [test, audit, react-18, playwright, e2e, e2e-react-router, demo]
+    needs: [changes, test, audit, react-18, playwright, e2e, e2e-react-router, demo]
     if: always()
     steps:
-      - name: Fail unless every required job passed
+      - name: Fail unless every job that had to run passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          if [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.audit.result }}" != "success" ] || [ "${{ needs.react-18.result }}" != "success" ] || [ "${{ needs.playwright.result }}" != "success" ] || [ "${{ needs.e2e.result }}" != "success" ] || [ "${{ needs.e2e-react-router.result }}" != "success" ] || [ "${{ needs.demo.result }}" != "success" ]; then
-            echo "::error::test: ${{ needs.test.result }}, audit: ${{ needs.audit.result }}, react-18: ${{ needs.react-18.result }}, playwright: ${{ needs.playwright.result }}, e2e: ${{ needs.e2e.result }}, e2e-react-router: ${{ needs.e2e-react-router.result }}, demo: ${{ needs.demo.result }}"
+          jq -r '
+            .changes as $c
+            | { test: "package", audit: "package", "react-18": "package",
+                playwright: "e2e", e2e: "e2e", "e2e-react-router": "e2e", demo: "demo" } as $area
+            | [ (if $c.result != "success" then "changes: \($c.result)" else empty end),
+                ( $area | to_entries[] | .key as $job | .value as $a
+                  | ($c.outputs[$a] == "true") as $wanted
+                  | $ARGS.named.needs[$job].result as $result
+                  | if $result == "success" or ($result == "skipped" and ($wanted | not)) then empty
+                    else "\($job): \($result)" end ) ]
+            | .[]' --argjson needs "$NEEDS" <<< "$NEEDS" > problems.txt || echo "the job results could not be read" > problems.txt
+          if [ -s problems.txt ]; then
+            echo "::error::$(paste -sd, problems.txt | sed 's/,/, /g')"
             exit 1
           fi
+          echo "Every job that had to run passed."

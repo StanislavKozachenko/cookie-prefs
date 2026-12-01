@@ -43,6 +43,8 @@ Nothing is pushed to `main` directly.
 5. Open a pull request with `Closes #N` in the body; CI runs automatically
 6. A maintainer reviews and merges
 
+CI runs only the jobs a pull request can affect: the OS and Node.js matrix, the dependency audit, the React 18 job and the e2e jobs when the package changes (anything outside `demo/`, `e2e/` and the docs), the e2e jobs alone for a change in `e2e/`, the demo job for a change in `demo/`, and none of them for Markdown and `docs/` only. A change to a workflow or its scripts, and every push to `main`, runs everything. `CI ok` is the one required check: it is green when every job that had to run passed. A new push to a pull request cancels its previous run. `CHANGELOG pre-check` is a notice, never a failure: it says whether anything releasable (`feat`, `fix`, `refactor`, `perf`, `docs`, `ci`) has landed since the last tag, counting the pull request's title.
+
 Criteria for 1.0 are in [docs/roadmap.md](docs/roadmap.md).
 
 ## Commit style
