@@ -10,6 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.2.2] - 2026-12-01
+
+### Added
+
+- warn in development when toCookie() builds a cookie that needs secure (#124)
+
+### Changed
+
+- run only the jobs a pull request can affect and never fail the changelog pre-check (#120)
+- bump cross-spawn for the audit and drop the picomatch exception (#122)
+
+---
+
 ## [0.2.1] - 2026-11-30
 
 ### Added
