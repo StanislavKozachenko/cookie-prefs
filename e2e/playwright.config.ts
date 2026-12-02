@@ -28,14 +28,26 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: reactRouter
-    ? {
-        command: 'npx react-router-serve ./build/server/index.js',
-        cwd: path.resolve(__dirname, 'react-router'),
-        url: `http://localhost:${port}/`,
-        reuseExistingServer: false,
-        timeout: 60_000,
-        env: { PORT: String(port), NODE_ENV: 'production' },
-      }
+    ? [
+        {
+          command: 'npx react-router-serve ./build/server/index.js',
+          cwd: path.resolve(__dirname, 'react-router'),
+          url: `http://localhost:${port}/`,
+          reuseExistingServer: false,
+          timeout: 60_000,
+          env: { PORT: String(port), NODE_ENV: 'production' },
+        },
+        // The Vite dev server of the same app, for tests/react-router/dev-checks.spec.ts: the package's development
+        // checks exist only in an unbuilt app. `--force` optimizes the dependencies again, since a rebuilt tarball
+        // keeps its version and Vite would serve the previous copy from its cache.
+        {
+          command: `npx react-router dev --port ${port + 1} --strictPort --force`,
+          cwd: path.resolve(__dirname, 'react-router'),
+          url: `http://localhost:${port + 1}/`,
+          reuseExistingServer: false,
+          timeout: 60_000,
+        },
+      ]
     : {
         command: `npx next start -p ${port}`,
         cwd: path.resolve(__dirname, '.apps', `next${major}`),

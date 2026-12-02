@@ -28,7 +28,7 @@ npm run e2e -- react-router                         # pack, then npm ci, install
 npm run e2e -- react-router test -- --project chromium
 ```
 
-The `app` step installs the tarball with `npm install --no-save`, so the committed lockfile does not change; the tests run against `react-router-serve` of the production build. CI runs it as the `e2e-react-router` job.
+The `app` step installs the tarball with `npm install --no-save`, so the committed lockfile does not change; the tests run against `react-router-serve` of the production build, except `dev-checks.spec.ts`, which also loads the app from its Vite dev server (`react-router dev`, started next to it on port 3201) to see the package's development-only checks run. CI runs it as the `e2e-react-router` job.
 
 Playwright's WebKit is not Safari: it does not reproduce Safari's tracking prevention, so the 7-day cap on script-written cookies (see [docs/security.md](docs/security.md)) is not covered by the suite.
 
