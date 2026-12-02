@@ -4,4 +4,5 @@ export default [
   index('routes/home.tsx'),
   route('other', 'routes/other.tsx'),
   route('server-write', 'routes/server-write.tsx'),
+  route('dev-checks', 'routes/dev-checks.tsx'),
 ] satisfies RouteConfig;

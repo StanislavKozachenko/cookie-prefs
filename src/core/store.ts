@@ -39,17 +39,27 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
       )
     : def.k;
   const parse = enums ? (raw: string) => enums.get(raw) : def.p!;
-  // Dev only (dropped from production builds). A cookie with an empty name is written
-  // as a bare value, which no read path takes for a cookie of any name. `classList`
-  // rejects an empty token or one with whitespace, so such a class would never be
-  // applied, by the client or the script.
-  if (typeof process == 'object' && process.env.NODE_ENV != 'production') {
-    if (!name) throw TypeError(`cookie-prefs: ${key} needs a non-empty cookie name`);
-    if (
-      targets?.includes('class') &&
-      Object.values({ ...(kind as object) }).some((c) => !/^[^\t\n\f\r ]+$/.test(c as string))
-    )
-      throw TypeError(`cookie-prefs: ${key}.reflect('class') needs non-empty classes without whitespace`);
+  // Dev only. `process.env.NODE_ENV` is read as it stands, in a `try`, here and in the
+  // checks below. Bundlers replace that expression with a string, also where the page has
+  // no `process` object to test for (Vite's client), and so drop the block from production
+  // builds. Where nothing replaced it and there is no `process` (a browser loading this
+  // file directly), the ReferenceError is caught and the check is skipped.
+  //
+  // A cookie with an empty name is written as a bare value, which no read path takes for
+  // a cookie of any name. `classList` rejects an empty token or one with whitespace, so
+  // such a class would never be applied, by the client or the script.
+  try {
+    if (process.env.NODE_ENV != 'production') {
+      if (!name) throw TypeError(`cookie-prefs: ${key} needs a non-empty cookie name`);
+      if (
+        targets?.includes('class') &&
+        Object.values({ ...(kind as object) }).some((c) => !/^[^\t\n\f\r ]+$/.test(c as string))
+      )
+        throw TypeError(`cookie-prefs: ${key}.reflect('class') needs non-empty classes without whitespace`);
+    }
+  } catch (e) {
+    // The two errors above pass; a missing `process` means this is not a development build.
+    if (/^cookie-prefs/.test((e as Error).message)) throw e;
   }
   // Parsed value per raw string, so reads in the browser are referentially stable
   // (`useSyncExternalStore`, hydration from a snapshot). Bounded. Without a DOM every
@@ -83,12 +93,16 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
     } catch {
       // no DOM, or a sandboxed iframe where reading `document.cookie` throws
     }
-    // Dev only. `process` is checked first so runtimes without it never throw.
-    if (typeof process == 'object' && process.env.NODE_ENV != 'production' && !warned) {
-      warned = true;
-      console.warn(
-        `cookie-prefs: ${key}.get() cannot read document.cookie here and returns the default. On the server use read() or getPrefs().`,
-      );
+    // Dev only (see above).
+    try {
+      if (process.env.NODE_ENV != 'production' && !warned) {
+        warned = true;
+        console.warn(
+          `cookie-prefs: ${key}.get() cannot read document.cookie here and returns the default. On the server use read() or getPrefs().`,
+        );
+      }
+    } catch {
+      // no `process`
     }
     return fallback;
   };
@@ -123,10 +137,11 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
     try {
       document.cookie = serialize(attrs, value);
       post();
-      // Dev only (dropped from production builds). Browsers drop a cookie they do not
-      // accept without an error, so the write is read back: the stored text is the value
-      // as `serialize` encodes it (lone surrogates replaced).
-      if (typeof process == 'object' && process.env.NODE_ENV != 'production' && !rejected && value != null) {
+      // Dev only (see above; last in this `try`, whose `catch` also takes a missing
+      // `process`). Browsers drop a cookie they do not accept without an error, so the
+      // write is read back: the stored text is the value as `serialize` encodes it (lone
+      // surrogates replaced).
+      if (process.env.NODE_ENV != 'production' && !rejected && value != null) {
         const text = (value as unknown as { toWellFormed?(): string }).toWellFormed?.() ?? value;
         if (rawOf(document.cookie, name) !== text) {
           rejected = true;
@@ -137,7 +152,8 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
       }
     } catch {
       // sandboxed iframe (`document.cookie` throws), or a lone surrogate without
-      // `toWellFormed` (see `serialize`): nothing is written
+      // `toWellFormed` (see `serialize`): nothing is written. Or the cookie is written
+      // and the development check after it found no `process`
     }
     check();
   };
@@ -167,21 +183,24 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
     },
     read,
     toCookie: (value: unknown) => {
-      // Dev only (dropped from production builds), and only without a DOM: a browser write
-      // adds `Secure` on `https:` pages, a server write has nothing to go by. Browsers drop
-      // such a `Set-Cookie` without telling the server, so say it here.
-      if (
-        typeof process == 'object' &&
-        process.env.NODE_ENV != 'production' &&
-        typeof document == 'undefined' &&
-        !insecure &&
-        !(attrs as CookieOptions).secure &&
-        ((attrs as CookieOptions).sameSite == 'none' || /^__(Host|Secure)-/i.test(name))
-      ) {
-        insecure = true;
-        console.warn(
-          `cookie-prefs: ${key}.toCookie() builds a cookie that browsers drop: SameSite=None and the __Host- and __Secure- name prefixes need Secure. Set secure: true in .options() or definePrefs().`,
-        );
+      // Dev only (see above), and only without a DOM: a browser write adds `Secure` on
+      // `https:` pages, a server write has nothing to go by. Browsers drop such a
+      // `Set-Cookie` without telling the server, so say it here.
+      try {
+        if (
+          process.env.NODE_ENV != 'production' &&
+          typeof document == 'undefined' &&
+          !insecure &&
+          !(attrs as CookieOptions).secure &&
+          ((attrs as CookieOptions).sameSite == 'none' || /^__(Host|Secure)-/i.test(name))
+        ) {
+          insecure = true;
+          console.warn(
+            `cookie-prefs: ${key}.toCookie() builds a cookie that browsers drop: SameSite=None and the __Host- and __Secure- name prefixes need Secure. Set secure: true in .options() or definePrefs().`,
+          );
+        }
+      } catch {
+        // no `process`
       }
       return { ...attrs, value: def.s(value) };
     },

@@ -237,6 +237,89 @@ describe('a write the browser drops', () => {
   });
 });
 
+describe('a runtime without `process` (a browser loading the build directly)', () => {
+  /** Run `fn` while the bare name `process` is a ReferenceError, as in a browser. */
+  const withoutProcess = (fn: () => void) => {
+    const saved = globalThis.process;
+    delete (globalThis as { process?: unknown }).process;
+    try {
+      fn();
+    } finally {
+      globalThis.process = saved;
+    }
+  };
+
+  it('skips every development check without throwing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let value: string | undefined;
+    let cookie: unknown;
+    withoutProcess(() => {
+      expect(() => process).toThrow(ReferenceError);
+      // would throw in development
+      definePrefs({ a: pref.string().options({ name: '' }) });
+      definePrefs({ a: pref.enum(['x']).reflect('class', { x: 'a b' }) });
+      const prefs = make();
+      // a write that is kept, then one that does not read back
+      prefs.locale.set('de');
+      value = prefs.locale.get();
+      Object.defineProperty(document, 'cookie', { configurable: true, get: () => '', set: () => {} });
+      prefs.theme.set('dark');
+      cookie = definePrefs({ a: pref.string().options({ sameSite: 'none' }) }).a.toCookie('1');
+    });
+    expect(value).toBe('de');
+    expect(cookie).toStrictEqual({ name: 'a', value: '1', path: '/', maxAge: 34560000, sameSite: 'none' });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('still notifies and reflects after a write', () => {
+    const prefs = make();
+    const listener = vi.fn();
+    const off = prefs.theme.subscribe(listener);
+    withoutProcess(() => prefs.theme.set('dark'));
+    expect(listener).toHaveBeenCalledWith('dark');
+    expect(html.className).toBe('is-dark');
+    off();
+  });
+
+  it('reads the default where document.cookie throws', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prefs = make();
+    const denied = () => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+    Object.defineProperty(document, 'cookie', { configurable: true, get: denied, set: denied });
+    withoutProcess(() => {
+      expect(prefs.theme.get()).toBe('system');
+      expect(() => prefs.theme.set('dark')).not.toThrow();
+    });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('a `process` without `env` is no development build either', () => {
+    vi.stubGlobal('process', {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(() => definePrefs({ a: pref.string().options({ name: '' }) })).not.toThrow();
+    definePrefs({ a: pref.string().options({ sameSite: 'none' }) }).a.toCookie('1');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe('development errors', () => {
+  it('definePrefs() throws for an empty cookie name and an unusable class', () => {
+    expect(() => definePrefs({ a: pref.string().options({ name: '' }) })).toThrow(
+      new TypeError('cookie-prefs: a needs a non-empty cookie name'),
+    );
+    expect(() => definePrefs({ a: pref.enum(['x']).reflect('class', { x: 'a b' }) })).toThrow(
+      new TypeError("cookie-prefs: a.reflect('class') needs non-empty classes without whitespace"),
+    );
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(() => definePrefs({ a: pref.string().options({ name: '' }) })).not.toThrow();
+  });
+});
+
 describe('lone surrogates', () => {
   const text = '😀abc'.slice(1); // lone low surrogate, e.g. a truncated input
 
