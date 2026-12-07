@@ -13,11 +13,15 @@ concurrency:
 
 jobs:
   # Which areas a pull request touches, so jobs that its files cannot affect are skipped:
-  #   package  anything but docs, `demo/` and `e2e/`: the matrix, the audit, React 18 and the e2e jobs
-  #   e2e      `e2e/`: the e2e jobs
+  #   package  anything but docs, `demo/` and `e2e/`: the matrix, the audit, React 18 and every e2e job
+  #   next     `e2e/app/` and `e2e/versions.json` (the generated Next.js apps): the Next.js e2e jobs
+  #   router   `e2e/react-router/` and `e2e/tests/react-router/`: the React Router e2e job
   #   demo     `demo/` (it installs cookie-prefs from npm, not from `src/`): the demo job
-  # Markdown, `docs/`, LICENSE and the GitHub templates belong to no area. Workflows and their scripts count as
-  # every area, and so does a push to `main` or a file list that could not be read. `CI ok` checks the outcome.
+  # The rest of `e2e/` (Playwright, the runner, shared fixtures and specs) is both `next` and `router`; `e2e` is
+  # either of them, for the job that reads the Playwright version. Markdown, `docs/`, LICENSE, the GitHub templates
+  # and `demo/gif/` (the gif recording scripts, which no job installs) belong to no area. Workflows and their
+  # scripts count as every area, and so does a push to `main` or a file list that could not be read. `CI ok`
+  # checks the outcome.
   changes:
     name: Changed areas
     runs-on: ubuntu-latest
@@ -26,6 +30,8 @@ jobs:
     outputs:
       package: ${{ steps.areas.outputs.package }}
       e2e: ${{ steps.areas.outputs.e2e }}
+      next: ${{ steps.areas.outputs.next }}
+      router: ${{ steps.areas.outputs.router }}
       demo: ${{ steps.areas.outputs.demo }}
     steps:
       - name: Sort the changed files into areas
@@ -35,22 +41,26 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          package=false e2e=false demo=false
+          package=false next=false router=false demo=false
           if [ -z "$PR" ] || ! files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename') || [ -z "$files" ]; then
-            package=true e2e=true demo=true
+            package=true next=true router=true demo=true
           else
             while IFS= read -r file; do
               case "$file" in
-                .github/workflows/* | .github/scripts/*) package=true e2e=true demo=true ;;
-                *.md | docs/* | LICENSE | .github/* | .claude/*) ;;
+                .github/workflows/* | .github/scripts/*) package=true next=true router=true demo=true ;;
+                *.md | docs/* | LICENSE | .github/* | .claude/* | demo/gif/*) ;;
                 demo/*) demo=true ;;
-                e2e/*) e2e=true ;;
-                *) package=true e2e=true ;;
+                e2e/react-router/* | e2e/tests/react-router/*) router=true ;;
+                e2e/app/* | e2e/versions.json) next=true ;;
+                e2e/*) next=true router=true ;;
+                *) package=true next=true router=true ;;
               esac
             done <<< "$files"
           fi
-          echo "package=$package e2e=$e2e demo=$demo"
-          { echo "package=$package"; echo "e2e=$e2e"; echo "demo=$demo"; } >> "$GITHUB_OUTPUT"
+          e2e=false
+          if [ "$next" = true ] || [ "$router" = true ]; then e2e=true; fi
+          echo "package=$package next=$next router=$router e2e=$e2e demo=$demo"
+          { echo "package=$package"; echo "next=$next"; echo "router=$router"; echo "e2e=$e2e"; echo "demo=$demo"; } >> "$GITHUB_OUTPUT"
 
   test:
     name: Node ${{ matrix.node }} on ${{ matrix.os }}
@@ -138,7 +148,7 @@ jobs:
   e2e:
     name: E2E on Next ${{ matrix.next }}
     needs: [changes, playwright]
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.next == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The runner's user (1001) owns the workspace and $HOME, which Firefox requires; --ipc=host keeps Chromium from
@@ -195,7 +205,7 @@ jobs:
   e2e-react-router:
     name: E2E on React Router 7
     needs: [changes, playwright]
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.router == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The same image and options as the `e2e` job.
@@ -301,7 +311,7 @@ jobs:
           jq -r '
             .changes as $c
             | { test: "package", audit: "package", "react-18": "package",
-                playwright: "e2e", e2e: "e2e", "e2e-react-router": "e2e", demo: "demo" } as $area
+                playwright: "e2e", e2e: "next", "e2e-react-router": "router", demo: "demo" } as $area
             | [ (if $c.result != "success" then "changes: \($c.result)" else empty end),
                 ( $area | to_entries[] | .key as $job | .value as $a
                   | ($c.outputs[$a] == "true") as $wanted
