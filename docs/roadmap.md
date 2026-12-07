@@ -27,7 +27,7 @@ cookie-prefs 0.2 is on npm. The core, `cookie-prefs/react`, `cookie-prefs/script
 
 - Semantic versioning for every entry in `exports` of [package.json](../package.json): `cookie-prefs`, `cookie-prefs/react`, `cookie-prefs/next`, `cookie-prefs/script`, `cookie-prefs/theme`, `cookie-prefs/theme/server`, `cookie-prefs/theme/next` and `cookie-prefs/theme/color`.
 - What no entry exports, or what the source marks as internal, is not part of the promise.
-- The supported ranges are the peer dependencies: `react` `>=18` and `next` `>=14`, both optional. CI runs the unit tests on Node.js 22 and 24 on Linux, Windows and macOS, the type check and tests against React 18, and the end-to-end suite against Next.js 14.2.35 (React 18.3.1), 15.5.29 and 16.4.6 (React 19.3.1; versions pinned in [e2e/versions.json](../e2e/versions.json)), plus a React Router 7 app. The ranges are open-ended, so newer majors are untested until CI is updated.
+- The supported ranges are the peer dependencies: `react` `>=18` and `next` `>=14`, both optional. CI runs the unit tests on Node.js 22 and 24 on Linux, Windows and macOS, the type check and tests against React 18, and the end-to-end suite against Next.js 14.2.35 (React 18.3.1), 15.5.29 and 16.5.0 (React 19.3.1; versions pinned in [e2e/versions.json](../e2e/versions.json)), plus a React Router 7 app. The ranges are open-ended, so newer majors are untested until CI is updated.
 - The gzip size budgets in `size-limit` of [package.json](../package.json) are enforced in CI. The core entry stays within 2 KB.
 
 ## Not planned
