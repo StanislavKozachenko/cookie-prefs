@@ -10,6 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.2.4] - 2026-12-09
+
+### Changed
+
+- add search keywords to the package manifest (#144)
+- add canonical urls, link preview tags, robots.txt and a sitemap (#142)
+- skip the class and attribute write when a reflected pref did not change (#140)
+- run the e2e suite against next 16.5.0 (#138)
+- run only the e2e jobs of the app a change touches and none for demo/gif (#136)
+
+---
+
 ## [0.2.3] - 2026-12-02
 
 ### Fixed
