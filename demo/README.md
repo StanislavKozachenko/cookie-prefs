@@ -8,7 +8,7 @@ The live demo of [cookie-prefs](https://github.com/StanislavKozachenko/cookie-pr
 | `/local-storage` | The same app with preferences in `localStorage`, the usual way: a blocking script for the theme (like next-themes), React state for the rest. The server renders the defaults and the page corrects itself after hydration. |
 | `/compare`       | Both side by side in iframes, with "Reload both".                                                                                                                                                                  |
 
-Add `?embed=1` to `/` or `/local-storage` to hide the demo's own navigation; the compare page loads both that way.
+Add `?embed=1` to `/` or `/local-storage` to hide the demo's own navigation; the compare page loads both that way. Every page names its canonical URL without the query, so the embedded variants are not indexed as pages of their own; the link preview tags, `robots.txt` and `sitemap.xml` come from [`lib/metadata.ts`](lib/metadata.ts), which holds the deployed URL.
 
 The demo installs `cookie-prefs` from npm, not from the repository's `src/`, so it also checks a real install. After each release the Demo bump workflow opens a pull request that moves it to the new version (see [CONTRIBUTING.md](../CONTRIBUTING.md#the-demo-after-a-release)); Dependabot updates everything else. The preferences are defined once in [`app/prefs.ts`](app/prefs.ts).
 

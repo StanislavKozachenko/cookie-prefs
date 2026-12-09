@@ -8,6 +8,7 @@ import '../globals.css';
 export const metadata = siteMetadata(
   'cookie-prefs demo',
   'Typed cookie-backed preferences for Next.js: the server renders the right HTML on the first response, nothing flashes on reload.',
+  '/',
 );
 
 export default function CookieLayout({ children }: { children: ReactNode }) {

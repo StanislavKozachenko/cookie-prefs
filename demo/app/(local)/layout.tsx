@@ -6,6 +6,7 @@ import '../globals.css';
 export const metadata = siteMetadata(
   'localStorage version · cookie-prefs demo',
   'The same app with preferences in localStorage: the server renders defaults and the page corrects itself after hydration.',
+  '/local-storage',
 );
 
 // The usual fix for the theme flash (what next-themes does): a blocking script that sets
