@@ -8,7 +8,7 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "cookie-prefs": "^0.2.3",
+    "cookie-prefs": "^0.2.4",
     "geist": "^1.9.2",
     "next": "16.5.0",
     "react": "19.3.1",
