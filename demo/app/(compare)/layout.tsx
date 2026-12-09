@@ -8,6 +8,7 @@ import '../globals.css';
 export const metadata = siteMetadata(
   'localStorage vs cookie-prefs · cookie-prefs demo',
   'Side by side: the same app with preferences in localStorage and in cookies. Reload both and watch which one jumps.',
+  '/compare',
 );
 
 export default function CompareLayout({ children }: { children: ReactNode }) {
