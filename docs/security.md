@@ -19,6 +19,6 @@ Constraints to know before shipping, and what cookie-prefs deliberately does not
 - Async validators, versioning of stored values (renamed enum values are covered by [`.migrate()`](core.md#renamed-enum-values)), encryption or signing.
 - `localStorage`, `sessionStorage` or a combined-cookie backend, and URL state (use nuqs).
 - Reflection targets other than `<html>`, and system-preference resolution for prefs other than the theme.
-- Batch hooks, selectors, devtools and middleware helpers.
+- Selectors, devtools and middleware helpers.
 
 The design decisions, verified facts and limitations are in [design.md](design.md).
