@@ -36,7 +36,22 @@ export function ThemeToggle() {
 }
 ```
 
-The props (`themes`, `forcedTheme`, `enableSystem`, `disableTransitionOnChange`, `enableColorScheme`, `storageKey`, `defaultTheme`, `attribute`, `value`, `nonce`, `scriptProps`) and the `useTheme` fields (`theme`, `setTheme`, `resolvedTheme`, `systemTheme`, `themes`, `forcedTheme`) keep their next-themes names and defaults. The one new prop is `cookie`, the cookie attributes of the theme (`path`, `domain`, `maxAge`, `sameSite`, `secure`, `partitioned`):
+Props and `useTheme` fields keep their next-themes names and defaults (`theme`, `setTheme`, `resolvedTheme`, `systemTheme`, `themes`, `forcedTheme`). The theme is stored in a cookie named `storageKey` (default `theme`), so the server can read it; the provider does not server-render the theme itself, the inline script applies it before paint and the route stays static.
+
+### Check the props you pass
+
+The swap is normally the import alone. The props where the behaviour differs:
+
+| next-themes                 | here                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------- |
+| `attribute="class"` or `"data-*"` | Same, and the types accept nothing else: `attribute` is a union, not a string                |
+| `themes`, `defaultTheme`, `enableSystem` | Same, including the `'system'` default when `enableSystem` is on                        |
+| `forcedTheme`               | Same, but it is a provider prop: nesting providers does not open a second theme scope              |
+| `storageKey`                | Same, and it names the cookie: changing it stops the old value from being found                    |
+| `disableTransitionOnChange`, `enableColorScheme`, `value`, `scriptProps`, `nonce` | Same                            |
+| `themeColor` (1.0 beta)     | `<ThemeColor colors={...} />` from `cookie-prefs/theme/color`, inside `ThemeProvider`              |
+
+`cookie` is the one prop next-themes does not have: `path`, `domain`, `maxAge`, `sameSite`, `secure` and `partitioned` of the theme cookie, with the same defaults as any other pref.
 
 ```tsx
 // one theme for all subdomains
@@ -45,7 +60,24 @@ The props (`themes`, `forcedTheme`, `enableSystem`, `disableTransitionOnChange`,
 <ThemeProvider cookie={{ sameSite: 'none', secure: true, partitioned: true }}>
 ```
 
-The theme is stored in a cookie named `storageKey` (default `theme`), so the server can read it. The provider does not server-render the theme itself: the inline script applies it before paint and the route stays static.
+### Verify on a hard load
+
+1. Keep a theme set to a non-default value, then hard-reload with the cache disabled and a throttled network. `<html>` carries the class or `data-*` attribute before the first paint; there is no flash of the default theme.
+2. `document.cookie` holds `<storageKey>=<theme>`, and `localStorage.getItem('<storageKey>')` is `null`: the old value was moved once and removed.
+3. Switch the theme in two tabs: the other tab follows without a reload, with no page-level code for it.
+4. If you opted into the server read, a Server Component that awaits `getTheme({ themes })` gets the stored theme, and `'system'` only when the stored value is `system` (the server cannot resolve it).
+5. Under a strict CSP, pass the same `nonce` to the provider and confirm there is no violation; the checks are in [security notes](security.md).
+
+### Rolling back
+
+The choice is in a cookie, and the `localStorage` copy was removed. Rolling back to next-themes therefore starts from its default theme: copy the cookie value into `localStorage[storageKey]` before you remove the provider if existing users must keep the choice.
+
+### What does not carry over
+
+- The Pages Router: `cookie-prefs/theme` is for the App Router. Use `cookie-prefs/react` with `snapshotPrefs` there.
+- A theme forced for one section of the page: `forcedTheme` belongs to the provider, and a nested provider passes through to the one above.
+- The `themeColor` prop of the 1.0 beta: use `ThemeColor`, which applies the colour before paint and does not rewrite the page's own tags.
+- `theme`, `resolvedTheme` and `systemTheme` during SSR and hydration: they are `undefined` until the effect runs, so a component that reads them must handle that instead of the next-themes mounted guard.
 
 ## Reading the theme on the server
 

@@ -157,7 +157,13 @@ density: pref.enum(['compact', 'comfortable']).default('comfortable').migrate({ 
 + import { ThemeProvider, useTheme } from 'cookie-prefs/theme'
 ```
 
-Props and hook fields keep their next-themes names and defaults; the choice lives in a cookie, and existing `localStorage` themes are moved once. Setup and the full list of differences are in the [Theme guide](docs/theme.md).
+Props and hook fields keep their next-themes names and defaults; the choice lives in a cookie, and existing `localStorage` themes are moved once. After the swap:
+
+- a hard reload with a throttled network shows `<html>` with the stored theme before the first paint, with no flash of the default;
+- `localStorage['theme']` is `null` and the cookie holds the theme;
+- a second tab follows the first without a reload.
+
+The [Theme guide](docs/theme.md#migration) has the props that differ, the full checklist, rolling back, and what does not carry over.
 
 To render from the stored theme on the server (`<html className>`), opt in with `await getTheme({ themes })` from `cookie-prefs/theme/next`, or `readTheme(cookieHeader, { themes })` from `cookie-prefs/theme/server` outside Next.js. It makes the route dynamic, returns `'system'` unresolved, and the inline script stays in charge before hydration; see [Reading the theme on the server](docs/theme.md#reading-the-theme-on-the-server).
 
