@@ -1,6 +1,14 @@
 import type { CookieGetter, CookieInit, CookieOptions, CookieSource } from './types';
 
 /**
+ * The 4096 limit a browser puts on a cookie's name and value. Read paths cap a raw
+ * (URI-decoded) value at this length, so `read()` reads a longer one as missing and
+ * `snapshotPrefs()` leaves it out; `toCookie()` compares the encoded name and value with
+ * it in development.
+ */
+export const MAX_COOKIE_LENGTH = 4096;
+
+/**
  * Raw value of cookie `name` from a source, URI-decoded. A header string is decoded
  * here; cookie stores and plain maps already hold decoded values (Next.js, Express
  * and `snapshotPrefs()` all decode). The first of duplicate cookies wins, like in

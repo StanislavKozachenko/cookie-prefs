@@ -1,5 +1,5 @@
 import type { Def } from './builder';
-import { defaults, merge, rawOf, serialize } from './cookie';
+import { defaults, MAX_COOKIE_LENGTH, merge, rawOf, serialize } from './cookie';
 import { apply, domOf, type Reflection } from './reflect';
 import { hub, post } from './sync';
 import type { CookieInit, CookieOptions, CookieSource, PrefOptions } from './types';
@@ -72,7 +72,7 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
   const read = (source: CookieSource): unknown => {
     try {
       const raw = rawOf(source, name);
-      if (typeof raw == 'string' && raw.length <= 4096) {
+      if (typeof raw == 'string' && raw.length <= MAX_COOKIE_LENGTH) {
         if (!cache.has(raw) || typeof document == 'undefined') {
           if (cache.size > 9) cache.clear();
           cache.set(raw, parse(raw));
@@ -133,6 +133,7 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
 
   let rejected = false;
   let insecure = false;
+  let oversized = false;
   const write = (value?: string) => {
     try {
       document.cookie = serialize(attrs, value);
@@ -183,26 +184,43 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
     },
     read,
     toCookie: (value: unknown) => {
+      const text = def.s(value);
       // Dev only (see above), and only without a DOM: a browser write adds `Secure` on
       // `https:` pages, a server write has nothing to go by. Browsers drop such a
-      // `Set-Cookie` without telling the server, so say it here.
+      // `Set-Cookie` without telling the server, so say it here. The returned cookie is
+      // never changed: an oversized value is reported, not cut down.
       try {
-        if (
-          process.env.NODE_ENV != 'production' &&
-          typeof document == 'undefined' &&
-          !insecure &&
-          !(attrs as CookieOptions).secure &&
-          ((attrs as CookieOptions).sameSite == 'none' || /^__(Host|Secure)-/i.test(name))
-        ) {
-          insecure = true;
-          console.warn(
-            `cookie-prefs: ${key}.toCookie() builds a cookie that browsers drop: SameSite=None and the __Host- and __Secure- name prefixes need Secure. Set secure: true in .options() or definePrefs().`,
-          );
+        if (process.env.NODE_ENV != 'production' && typeof document == 'undefined') {
+          if (
+            !insecure &&
+            !(attrs as CookieOptions).secure &&
+            ((attrs as CookieOptions).sameSite == 'none' ||
+              (attrs as CookieOptions).partitioned ||
+              /^__(Host|Secure)-/i.test(name))
+          ) {
+            insecure = true;
+            console.warn(
+              `cookie-prefs: ${key}.toCookie() builds a cookie that browsers drop: SameSite=None, Partitioned and the __Host- and __Secure- name prefixes need Secure. Set secure: true in .options() or definePrefs().`,
+            );
+          }
+          if (!oversized && value != null) {
+            // The same measure as `set()`: the encoded name and value, as they reach the
+            // `Set-Cookie` header.
+            const size =
+              name.length +
+              encodeURIComponent((text as unknown as { toWellFormed?(): string }).toWellFormed?.() ?? text).length;
+            if (size > MAX_COOKIE_LENGTH) {
+              oversized = true;
+              console.warn(
+                `cookie-prefs: ${key}.toCookie() builds a cookie that browsers drop: its name and value exceed 4096 bytes (here ${size}). Keep the value smaller.`,
+              );
+            }
+          }
         }
       } catch {
-        // no `process`
+        // no `process`, or an encoder that throws
       }
-      return { ...attrs, value: def.s(value) };
+      return { ...attrs, value: text };
     },
   };
   // Non-enumerable: not copied by spreads, not part of the public types.
