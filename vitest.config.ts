@@ -13,6 +13,8 @@ export default defineConfig({
       { find: /^cookie-prefs\/next$/, replacement: src('next/index.tsx') },
       { find: /^cookie-prefs\/theme$/, replacement: src('theme/index.tsx') },
       { find: /^cookie-prefs\/theme\/server$/, replacement: src('theme/server/index.ts') },
+      { find: /^cookie-prefs\/theme\/next$/, replacement: src('theme/next/index.ts') },
+      { find: /^cookie-prefs\/theme\/color$/, replacement: src('theme/color/index.tsx') },
     ],
   },
   test: {

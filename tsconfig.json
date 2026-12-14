@@ -18,7 +18,9 @@
       "cookie-prefs/script": ["./src/script/index.ts"],
       "cookie-prefs/next": ["./src/next/index.tsx"],
       "cookie-prefs/theme": ["./src/theme/index.tsx"],
-      "cookie-prefs/theme/server": ["./src/theme/server/index.ts"]
+      "cookie-prefs/theme/server": ["./src/theme/server/index.ts"],
+      "cookie-prefs/theme/next": ["./src/theme/next/index.ts"],
+      "cookie-prefs/theme/color": ["./src/theme/color/index.tsx"]
     }
   },
   "include": ["src", "*.config.ts"]
