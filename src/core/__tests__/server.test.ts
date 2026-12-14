@@ -92,15 +92,39 @@ describe('without a DOM', () => {
       a: pref.string().options({ sameSite: 'none' }),
       b: pref.string().options({ name: '__Host-b' }),
       c: pref.string().options({ name: '__secure-c' }),
+      d: pref.string().options({ partitioned: true }),
     });
     expect(shared.a.toCookie('1')).toStrictEqual({ name: 'a', value: '1', path: '/', maxAge: 34560000, sameSite: 'none' });
     shared.a.toCookie('2');
     shared.b.toCookie('1');
     shared.c.toCookie('1');
-    expect(warn).toHaveBeenCalledTimes(3);
-    expect(warn.mock.calls[0]![0]).toMatch(/a\.toCookie\(\).*browsers drop.*secure: true/);
+    shared.d.toCookie('1');
+    expect(warn).toHaveBeenCalledTimes(4);
+    expect(warn.mock.calls[0]![0]).toMatch(/a\.toCookie\(\).*browsers drop.*SameSite=None, Partitioned.*secure: true/);
     expect(warn.mock.calls[1]![0]).toMatch(/b\.toCookie\(\)/);
     expect(warn.mock.calls[2]![0]).toMatch(/c\.toCookie\(\)/);
+    expect(warn.mock.calls[3]![0]).toMatch(/d\.toCookie\(\)/);
+  });
+
+  it('toCookie() warns once per pref in development for a value over 4096 bytes, and leaves it as is', () => {
+    const { locale } = definePrefs({ locale: pref.string() });
+    const value = 'x'.repeat(5000);
+    expect(locale.toCookie(value)).toStrictEqual({
+      name: 'locale',
+      value,
+      path: '/',
+      maxAge: 34560000,
+      sameSite: 'lax',
+    });
+    locale.toCookie(value);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toMatch(/locale\.toCookie\(\).*exceed 4096 bytes \(here 5006\)/);
+  });
+
+  it('toCookie() says nothing about a value over 4096 bytes in production', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(definePrefs({ locale: pref.string() }).locale.toCookie('x'.repeat(5000)).value).toHaveLength(5000);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('toCookie() says nothing when Secure is set, is not needed, or in production', () => {
@@ -108,7 +132,7 @@ describe('without a DOM', () => {
       {
         a: pref.string().options({ sameSite: 'none' }),
         b: pref.string().options({ name: '__Host-b' }),
-        c: pref.string().options({ sameSite: 'strict', partitioned: true, secure: false }),
+        c: pref.string().options({ sameSite: 'strict', partitioned: true }),
         d: pref.string().options({ name: 'x__Host-d' }),
       },
       { secure: true },
@@ -118,6 +142,7 @@ describe('without a DOM', () => {
     prefs.locale.toCookie('de');
     vi.stubEnv('NODE_ENV', 'production');
     definePrefs({ a: pref.string().options({ sameSite: 'none' }) }).a.toCookie('1');
+    definePrefs({ a: pref.string().options({ partitioned: true }) }).a.toCookie('1');
     expect(warn).not.toHaveBeenCalled();
   });
 

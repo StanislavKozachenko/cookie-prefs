@@ -251,4 +251,18 @@ describe('snapshotPrefs', () => {
     const snapshot = snapshotPrefs(prefs, { 'p.theme': 'dark' });
     expect(prefs.theme.read(snapshot)).toBe('dark');
   });
+
+  it('leaves out values that read() rejects for the 4096 limit, so both sides agree', () => {
+    const long = 'x'.repeat(5000);
+    const header = `p.theme=dark; p.locale=${long}`;
+    const snapshot = snapshotPrefs(prefs, header);
+    expect(snapshot).toEqual({ 'p.theme': 'dark' });
+    expect(readPrefs(prefs, snapshot)).toEqual(readPrefs(prefs, header));
+    expect(prefs.locale.read(snapshot)).toBeUndefined();
+    // the limit is inclusive, like read(): 4096 is kept, 4097 is not
+    expect(snapshotPrefs(prefs, `p.locale=${'x'.repeat(4096)}`)).toEqual({ 'p.locale': 'x'.repeat(4096) });
+    expect(snapshotPrefs(prefs, `p.locale=${'x'.repeat(4097)}`)).toEqual({});
+    // a plain map source takes the same path
+    expect(snapshotPrefs(prefs, { 'p.locale': long })).toEqual({});
+  });
 });
