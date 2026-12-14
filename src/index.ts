@@ -1,5 +1,5 @@
 import { builder, type Def } from './core/builder';
-import { rawOf } from './core/cookie';
+import { MAX_COOKIE_LENGTH, rawOf } from './core/cookie';
 import type { InferSchemaInput, InferSchemaOutput, StandardSchemaV1 } from './core/standard-schema';
 import { bind } from './core/store';
 import type {
@@ -161,7 +161,8 @@ export function readPrefs(prefs: PrefsRecord, source: CookieSource) {
 /**
  * Pick the raw cookie values of these prefs from request cookies, for
  * `<PrefsProvider snapshot>`. Only the prefs' own cookies are copied, keyed by
- * `Pref.name`, with URI-decoded values.
+ * `Pref.name`, with URI-decoded values. A value longer than 4096 characters is left
+ * out, as `read()` reads it as the default on both the server and the client.
  * @example
  * <PrefsProvider snapshot={snapshotPrefs(prefs, request.headers.get('cookie'))}>
  */
@@ -171,7 +172,7 @@ export function snapshotPrefs(prefs: PrefsRecord, source: CookieSource): PrefsSn
     Object.values(prefs).flatMap(({ name }) => {
       try {
         const raw = rawOf(source, name);
-        if (typeof raw == 'string') return [[name, raw]];
+        if (typeof raw == 'string' && raw.length <= MAX_COOKIE_LENGTH) return [[name, raw]];
       } catch {
         // malformed value: leave it out, the client reads the default
       }
