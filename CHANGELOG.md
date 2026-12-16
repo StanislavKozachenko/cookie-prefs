@@ -10,6 +10,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.2.5] - 2026-12-16
+
+### Fixed
+
+- align the server cookie checks with the browser limits (#153)
+
+### Changed
+
+- raise the contrast of secondary text (#163)
+- keep the keyboard focus out of the hidden sidebar (#161)
+- correct the next-themes migration checklist (#157)
+- name the icon links and add the page landmarks (#159)
+- add a next-themes migration checklist and the props that differ (#155)
+
+---
+
 ## [0.2.4] - 2026-12-09
 
 ### Changed
