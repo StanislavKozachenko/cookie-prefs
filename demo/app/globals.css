@@ -1112,9 +1112,20 @@ kbd,
   .subtitle {
     display: none;
   }
-  .brand-tag,
-  .site-links span {
+  .brand-tag {
     display: none;
+  }
+  /* Only the icons show; the text still names the links. */
+  .site-links a {
+    position: relative;
+  }
+  .site-links span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .site-nav {
     gap: 12px;

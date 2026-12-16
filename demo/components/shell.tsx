@@ -30,7 +30,7 @@ export function Shell({ embed, server, children }: { embed: boolean; server: Ser
       {embed ? null : (
         <>
           <SiteNav current={variant} />
-          <p className="banner" data-testid="banner">
+          <section className="banner" aria-label="About this page" data-testid="banner">
             {cookie ? (
               <>
                 <strong>Preferences live in cookies.</strong> The server reads them and sends the right HTML in the first
@@ -42,7 +42,7 @@ export function Shell({ embed, server, children }: { embed: boolean; server: Ser
                 corrects itself after hydration: reload and watch it jump. <a href="/compare">Compare side by side</a>
               </>
             )}
-          </p>
+          </section>
         </>
       )}
       <div className="app">
@@ -79,7 +79,7 @@ export function Shell({ embed, server, children }: { embed: boolean; server: Ser
           </div>
         </aside>
 
-        <div className="main">
+        <main className="main">
           <header className="topbar">
             <button
               type="button"
@@ -126,12 +126,12 @@ export function Shell({ embed, server, children }: { embed: boolean; server: Ser
               </div>
               {children}
             </section>
-            <aside className="rail" aria-label="Demo controls">
+            <section className="rail" aria-label="Demo controls">
               <Controls />
               <Inspector server={server} />
-            </aside>
+            </section>
           </div>
-        </div>
+        </main>
       </div>
     </div>
   );

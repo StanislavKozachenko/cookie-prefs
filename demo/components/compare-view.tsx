@@ -58,7 +58,8 @@ export function CompareView() {
           </button>
         </div>
       </SiteNav>
-      <div className="panes">
+      <main className="panes">
+        <h1 className="visually-hidden">localStorage and cookie-prefs side by side</h1>
         {PANES.map((pane, i) => (
           <section key={pane.id} className={`pane pane-${pane.id}`} aria-labelledby={`pane-${pane.id}`}>
             <header className="pane-head">
@@ -78,7 +79,7 @@ export function CompareView() {
             />
           </section>
         ))}
-      </div>
+      </main>
     </div>
   );
 }

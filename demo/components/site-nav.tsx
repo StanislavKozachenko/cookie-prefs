@@ -16,7 +16,7 @@ const PAGES: { page: Page; href: string; label: string; testid: string }[] = [
 export function SiteNav({ current, children }: { current: Page; children?: React.ReactNode }) {
   return (
     <header className="site-nav">
-      <a className="brand" href="/" aria-label="cookie-prefs demo home">
+      <a className="brand" href="/">
         <LogoMark className="brand-mark" />
         <span className="brand-name">cookie-prefs</span>
         <span className="brand-tag">demo</span>
