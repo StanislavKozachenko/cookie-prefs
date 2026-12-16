@@ -20,7 +20,8 @@ export function DataTable({ pageSize, locale }: { pageSize: number; locale: Loca
   const rows = deployments.slice(0, rowCount(pageSize, deployments.length));
   return (
     <div className="table-card" data-testid="table" data-rows={rows.length} data-locale={locale}>
-      <div className="table-scroll">
+      {/* Focusable, so the keyboard can scroll it in browsers that do not focus scrollers themselves (Safari). */}
+      <div className="table-scroll" role="region" aria-label="Deployments table" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>
