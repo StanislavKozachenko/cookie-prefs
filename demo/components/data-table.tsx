@@ -15,9 +15,11 @@ const STATUS_LABELS: Record<Status, string> = {
  */
 export function DataTable({ pageSize, locale }: { pageSize: number; locale: Locale }) {
   const f = formatters(locale);
+  // On the formatted cells only: the headings and names stay English in every locale.
+  const lang = LOCALE_TAGS[locale];
   const rows = deployments.slice(0, rowCount(pageSize, deployments.length));
   return (
-    <div className="table-card" data-testid="table" data-rows={rows.length} data-locale={locale} lang={LOCALE_TAGS[locale]}>
+    <div className="table-card" data-testid="table" data-rows={rows.length} data-locale={locale}>
       <div className="table-scroll">
         <table className="table">
           <thead>
@@ -49,10 +51,10 @@ export function DataTable({ pageSize, locale }: { pageSize: number; locale: Loca
                 <td className="col-branch">
                   <span className="mono branch">{d.branch}</span>
                 </td>
-                <td className="num col-duration" data-testid="cell-duration">{f.seconds.format(d.duration)}</td>
-                <td className="num col-requests" data-testid="cell-requests">{f.compact.format(d.requests)}</td>
-                <td className="num" data-testid="cell-cost">{f.currency.format(d.cost)}</td>
-                <td className="col-created muted" data-testid="cell-created">
+                <td className="num col-duration" lang={lang} data-testid="cell-duration">{f.seconds.format(d.duration)}</td>
+                <td className="num col-requests" lang={lang} data-testid="cell-requests">{f.compact.format(d.requests)}</td>
+                <td className="num" lang={lang} data-testid="cell-cost">{f.currency.format(d.cost)}</td>
+                <td className="col-created muted" lang={lang} data-testid="cell-created">
                   <time dateTime={new Date(d.createdAt).toISOString()}>{f.date.format(d.createdAt)}</time>
                 </td>
               </tr>
@@ -61,10 +63,10 @@ export function DataTable({ pageSize, locale }: { pageSize: number; locale: Loca
         </table>
       </div>
       <div className="table-foot">
-        <span data-testid="table-summary">
+        <span lang={lang} data-testid="table-summary">
           {f.integer.format(1)}–{f.integer.format(rows.length)} / {f.integer.format(deployments.length)}
         </span>
-        <span className="muted">{LOCALE_TAGS[locale]}</span>
+        <span className="muted">{lang}</span>
       </div>
     </div>
   );
