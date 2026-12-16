@@ -40,15 +40,16 @@ Props and `useTheme` fields keep their next-themes names and defaults (`theme`, 
 
 ### Check the props you pass
 
-The swap is normally the import alone. The props where the behaviour differs:
+The swap is normally the import alone. How each prop compares:
 
 | next-themes                 | here                                                                                              |
 | --------------------------- | ------------------------------------------------------------------------------------------------- |
 | `attribute="class"` or `"data-*"` | Same, and the types accept nothing else: `attribute` is a union, not a string                |
 | `themes`, `defaultTheme`, `enableSystem` | Same, including the `'system'` default when `enableSystem` is on                        |
-| `forcedTheme`               | Same, but it is a provider prop: nesting providers does not open a second theme scope              |
+| `forcedTheme`               | Same: a provider prop, and a nested provider does not open a second theme scope there either       |
 | `storageKey`                | Same, and it names the cookie: changing it stops the old value from being found                    |
-| `disableTransitionOnChange`, `enableColorScheme`, `value`, `scriptProps`, `nonce` | Same                            |
+| `disableTransitionOnChange`, `enableColorScheme`, `scriptProps`, `nonce` | Same                                     |
+| `value`                     | Same for the themes it maps, and the inline script applies it to `data-*` too. A theme it does not map is written by its own name, where next-themes' client writes no class or attribute |
 | `themeColor` (1.0 beta)     | `<ThemeColor colors={...} />` from `cookie-prefs/theme/color`, inside `ThemeProvider`              |
 
 `cookie` is the one prop next-themes does not have: `path`, `domain`, `maxAge`, `sameSite`, `secure` and `partitioned` of the theme cookie, with the same defaults as any other pref.
@@ -65,7 +66,7 @@ The swap is normally the import alone. The props where the behaviour differs:
 1. Keep a theme set to a non-default value, then hard-reload with the cache disabled and a throttled network. `<html>` carries the class or `data-*` attribute before the first paint; there is no flash of the default theme.
 2. `document.cookie` holds `<storageKey>=<theme>`, and `localStorage.getItem('<storageKey>')` is `null`: the old value was moved once and removed.
 3. Switch the theme in two tabs: the other tab follows without a reload, with no page-level code for it.
-4. If you opted into the server read, a Server Component that awaits `getTheme({ themes })` gets the stored theme, and `'system'` only when the stored value is `system` (the server cannot resolve it).
+4. If you opted into the server read, a Server Component that awaits `getTheme({ themes })` gets the stored theme. It gets `defaultTheme` (`'system'` unless you change it) when there is no valid cookie, which includes the first request after the move, and `'system'` is never resolved there.
 5. Under a strict CSP, pass the same `nonce` to the provider and confirm there is no violation; the checks are in [security notes](security.md).
 
 ### Rolling back
