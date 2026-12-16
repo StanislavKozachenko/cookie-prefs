@@ -569,6 +569,10 @@ kbd,
 .table-scroll {
   overflow-x: auto;
 }
+/* Inside the card, which clips what is drawn outside it. */
+.table-scroll:focus-visible {
+  outline-offset: -2px;
+}
 
 .table {
   width: 100%;
@@ -1162,6 +1166,8 @@ kbd,
   :root[data-sidebar='false'] .sidebar {
     padding-inline: 0;
     border-right-width: 0;
+    /* No width, but its links would still take the keyboard focus. */
+    visibility: hidden;
   }
   .site-nav {
     flex-wrap: wrap;
