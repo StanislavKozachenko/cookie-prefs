@@ -8,6 +8,8 @@ Builders, handles and server helpers of `cookie-prefs`, and `cookie-prefs/react`
 
 `pref.json` requires a synchronous [Standard Schema](https://standardschema.dev) validator (zod, valibot, arktype), because cookies are user-controlled input. Writes take the schema's input type, reads return its output. For anything else use `pref.custom`.
 
+> **Do not pass an async schema.** It always reads as the default, and with zod an async check that rejects (`.refine(async ...)` whose lookup throws, not one that resolves to `false`) leaves an unhandled promise rejection, which ends a Node process that has no `unhandledRejection` handler. The rejected promise is zod's own, so neither cookie-prefs nor a `try` around the read can catch it, and any request with a cookie that reaches the check can trigger it. Keep the schema synchronous and run async checks on the value you read.
+
 ```ts
 import { definePrefs, pref, readPrefs } from 'cookie-prefs'
 import * as z from 'zod'
