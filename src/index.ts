@@ -119,7 +119,11 @@ export const pref: PrefFactory = {
     builder({
       p: (raw) => {
         const result = schema['~standard'].validate(JSON.parse(raw));
-        return 'then' in result || result.issues ? undefined : result.value;
+        // A Promise reads as the default. zod also returns one when a synchronous check or
+        // transform throws; its rejection has to be handled, or a cookie that makes the
+        // check throw ends a Node process.
+        if ('then' in result) return void result.then(null, () => {});
+        return result.issues ? undefined : result.value;
       },
       s: JSON.stringify,
     }),
