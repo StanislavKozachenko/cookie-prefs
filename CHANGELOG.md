@@ -10,6 +10,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.2.6] - 2026-12-22
+
+### Fixed
+
+- warn when a server cookie breaks the __Host- prefix rules (#172)
+- read a json value that makes the schema throw as the default (#174)
+
+### Changed
+
+- support the theme preset in the pages router (#178)
+- warn about async pref.json schemas (#176)
+
+---
+
 ## [0.2.5] - 2026-12-16
 
 ### Fixed
