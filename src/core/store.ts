@@ -133,6 +133,7 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
 
   let rejected = false;
   let insecure = false;
+  let unhosted = false;
   let oversized = false;
   const write = (value?: string) => {
     try {
@@ -147,7 +148,7 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
         if (rawOf(document.cookie, name) !== text) {
           rejected = true;
           console.warn(
-            `cookie-prefs: ${key}.set() wrote a cookie that does not read back: the browser dropped it, or another cookie named ${name} hides it. Browsers drop a cookie whose name and value exceed 4096 bytes (here ${name.length + encodeURIComponent(text).length}), one with a __Host- prefix, SameSite=None or Partitioned but no Secure, and one for a domain or path this page is not on.`,
+            `cookie-prefs: ${key}.set() wrote a cookie that does not read back: the browser dropped it, or another cookie named ${name} hides it. Browsers drop a cookie whose name and value exceed 4096 bytes (here ${name.length + encodeURIComponent(text).length}), one with a __Host- prefix, SameSite=None or Partitioned but no Secure, one with a __Host- prefix and a domain or a path other than /, and one for a domain or path this page is not on.`,
           );
         }
       }
@@ -201,6 +202,16 @@ export const bind = (key: string, def: Def, prefix: string, options: CookieOptio
             insecure = true;
             console.warn(
               `cookie-prefs: ${key}.toCookie() builds a cookie that browsers drop: SameSite=None, Partitioned and the __Host- and __Secure- name prefixes need Secure. Set secure: true in .options() or definePrefs().`,
+            );
+          }
+          if (
+            !unhosted &&
+            /^__Host-/i.test(name) &&
+            ((attrs as CookieOptions).domain || (attrs as CookieOptions).path != '/')
+          ) {
+            unhosted = true;
+            console.warn(
+              `cookie-prefs: ${key}.toCookie() builds a cookie that browsers drop: a name with the __Host- prefix needs path '/' and no domain. Remove them from .options() and definePrefs(), or use another name.`,
             );
           }
           if (!oversized && value != null) {

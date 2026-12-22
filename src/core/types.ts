@@ -33,7 +33,7 @@ export interface PrefsOptions extends CookieOptions {
   /**
    * Prepended to every cookie name. Use it to avoid collisions on a shared domain
    * (`'app.'`) or to opt into a cookie prefix (`'__Host-'`, which also needs
-   * `secure: true` and no `domain`).
+   * `secure: true`, the default `path` and no `domain`).
    * @default ''
    */
   prefix?: string | undefined;
