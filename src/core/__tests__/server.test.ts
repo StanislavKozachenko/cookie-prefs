@@ -106,6 +106,29 @@ describe('without a DOM', () => {
     expect(warn.mock.calls[3]![0]).toMatch(/d\.toCookie\(\)/);
   });
 
+  it('toCookie() warns once per pref in development for a __Host- name with a domain or a path', () => {
+    const shared = definePrefs(
+      {
+        a: pref.string().options({ name: '__Host-a', domain: 'example.com' }),
+        b: pref.string().options({ name: '__host-b', path: '/app' }),
+        // fine: no domain and the root path, or a name without that prefix
+        c: pref.string().options({ name: '__Host-c', domain: '' }),
+        d: pref.string().options({ name: '__Secure-d', domain: 'example.com', path: '/app' }),
+        e: pref.string().options({ name: 'x__Host-e', path: '/app' }),
+      },
+      { secure: true },
+    );
+    for (const p of Object.values(shared)) p.toCookie('1');
+    expect(shared.a.toCookie('2')).toMatchObject({ name: '__Host-a', value: '2', domain: 'example.com', path: '/' });
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0]![0]).toMatch(/a\.toCookie\(\).*browsers drop.*__Host- prefix needs path '\/' and no domain/);
+    expect(warn.mock.calls[1]![0]).toMatch(/b\.toCookie\(\)/);
+
+    vi.stubEnv('NODE_ENV', 'production');
+    definePrefs({ a: pref.string().options({ name: '__Host-a', path: '/app', secure: true }) }).a.toCookie('1');
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
   it('toCookie() warns once per pref in development for a value over 4096 bytes, and leaves it as is', () => {
     const { locale } = definePrefs({ locale: pref.string() });
     const value = 'x'.repeat(5000);
