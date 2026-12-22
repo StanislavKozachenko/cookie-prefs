@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as z from 'zod';
 import { definePrefs, pref } from '../../index';
 import type { StandardSchemaV1 } from '../standard-schema';
@@ -97,6 +97,23 @@ describe('pref.json', () => {
   it('uses the schema output, not the raw JSON', () => {
     const trimmed = one(pref.json(z.object({ q: z.string().trim() })));
     expect(trimmed('{"q":"  x  ","extra":1}')).toEqual({ q: 'x' });
+  });
+
+  it('reads a value that makes a zod check or transform throw as the default, with no unhandled rejection', async () => {
+    // zod catches the error and validates again asynchronously: the Promise it returns rejects
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const link = pref.json(z.string().transform((s) => new URL(s).href)).default('none');
+      expect(one(link)('"https://example.com"')).toBe('https://example.com/');
+      expect(one(link)('"nope"')).toBe('none');
+      const checked = pref.json(z.string().refine((s) => new URL(s).port == '')).default('none');
+      expect(one(checked)('"nope"')).toBe('none');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
   });
 
   it('reads an async schema as the default', () => {
