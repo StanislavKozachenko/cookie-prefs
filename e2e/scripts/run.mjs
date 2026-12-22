@@ -74,7 +74,7 @@ if (todo.includes('app') && !reactRouter) {
     if (!fs.existsSync(tarball)) throw new Error('no tarball: run the "pack" step first');
     // Template files are replaced, node_modules and .next/cache are kept so a second run is fast.
     fs.mkdirSync(appDir, { recursive: true });
-    for (const name of ['app', 'middleware.ts', 'proxy.ts']) fs.rmSync(path.join(appDir, name), { recursive: true, force: true });
+    for (const name of ['app', 'pages', 'middleware.ts', 'proxy.ts']) fs.rmSync(path.join(appDir, name), { recursive: true, force: true });
     fs.cpSync(path.join(e2e, 'app'), appDir, { recursive: true });
     // Next 16 renamed middleware.ts to proxy.ts.
     fs.rmSync(path.join(appDir, major === '16' ? 'middleware.ts' : 'proxy.ts'));
