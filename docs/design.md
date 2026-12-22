@@ -234,7 +234,7 @@ Other decisions:
 - SSR of the theme preset itself (a server mode for `ThemeProvider` / `useTheme`). The stored theme is readable on the server with the opt-in `readTheme` / `getTheme` (see Other decisions).
 - Per-page forced theme without a provider (#226). (`theme-color`, next-themes #78, is the opt-in `cookie-prefs/theme/color`, see Other decisions.)
 - Automatic `router.refresh()` after writes, Server Action writes, optimistic server sync.
-- Pages Router integration (use `cookie-prefs/react` with `snapshotPrefs` in `getServerSideProps`).
+- A Pages Router counterpart of `cookie-prefs/next` (use `cookie-prefs/react` with `snapshotPrefs` in `getServerSideProps`). `cookie-prefs/theme` needs none: it works there as it is.
 - Async Standard Schema validation, versioning of stored values, encryption or signing. (Renamed enum values are covered by `.migrate()`, see Other decisions.)
 - Combined cookies, `localStorage` or `sessionStorage` backends, URL state (use nuqs).
 - Reflection targets other than `<html>`, and system-preference resolution for generic prefs (the theme preset owns it).

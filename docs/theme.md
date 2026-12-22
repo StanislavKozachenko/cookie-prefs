@@ -36,6 +36,24 @@ export function ThemeToggle() {
 }
 ```
 
+In the Pages Router, render the provider in `pages/_app.tsx`:
+
+```tsx
+// pages/_app.tsx
+import type { AppProps } from 'next/app'
+import { ThemeProvider } from 'cookie-prefs/theme'
+
+export default function App({ Component, pageProps }: AppProps) {
+  return (
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <Component {...pageProps} />
+    </ThemeProvider>
+  )
+}
+```
+
+React hydrates only `#__next` there, so `<html>` needs no `suppressHydrationWarning`. A page can force its theme as with next-themes (`forcedTheme={Component.theme}`), and `getServerSideProps` can read the stored one with [`readTheme(req.headers.cookie)`](#reading-the-theme-on-the-server). The end-to-end tests cover this on Next.js 14, 15 and 16.
+
 Props and `useTheme` fields keep their next-themes names and defaults (`theme`, `setTheme`, `resolvedTheme`, `systemTheme`, `themes`, `forcedTheme`). The theme is stored in a cookie named `storageKey` (default `theme`), so the server can read it; the provider does not server-render the theme itself, the inline script applies it before paint and the route stays static.
 
 ### Check the props you pass
@@ -75,7 +93,6 @@ The choice is in a cookie, and the `localStorage` copy was removed. Rolling back
 
 ### What does not carry over
 
-- The Pages Router: `cookie-prefs/theme` is for the App Router. Use `cookie-prefs/react` with `snapshotPrefs` there.
 - A theme forced for one section of the page: `forcedTheme` belongs to the provider, and a nested provider passes through to the one above.
 - The `themeColor` prop of the 1.0 beta: use `ThemeColor`, which applies the colour before paint and does not rewrite the page's own tags.
 - `theme`, `resolvedTheme` and `systemTheme` during SSR and hydration: they are `undefined` until the effect runs, so a component that reads them must handle that instead of the next-themes mounted guard.
@@ -104,7 +121,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 ```
 
 ```ts
-// any other server (React Router / Remix loader, a Request handler, Express)
+// any other server (React Router / Remix loader, a Request handler, Express; `req.headers.cookie` in getServerSideProps)
 import { readTheme } from 'cookie-prefs/theme/server'
 
 const theme = readTheme(request.headers.get('cookie'), { themes: ['light', 'dark'] })
@@ -145,6 +162,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 - Render it once, inside `ThemeProvider`, anywhere among its children. It renders a small inline script and nothing visible; pass it the same `nonce` as the provider under a strict CSP.
 - No flash on a hard load: the inline script runs before paint, reads the provider script's settings from the page and resolves the theme exactly as the provider's script does (cookie, then a next-themes value in `localStorage`, `defaultTheme`, `forcedTheme`, `system`), so no provider prop has to be repeated. After hydration it follows `useTheme()`. No request API is read: routes stay static and Cache Components work.
 - It owns one tag, `<meta name="theme-color" property="cookie-prefs">`, without `media`, and keeps it before every other theme-color tag, so the browser uses it. Tags the page renders itself (Next.js `viewport.themeColor`, with or without `media`) are left in place and untouched: they apply to a theme without a colour (the owned tag is removed then) and when JavaScript is off. Keeping `viewport.themeColor` as that fallback or dropping it are both fine; the owned tag stays first across client navigations that replace the page's tags.
+- In the Pages Router, on Next.js 14, do not also render a theme-color `<meta>` with `next/head`: on a client-side navigation it removes the owned tag, or puts its own before it. Without such a tag, and on Next.js 15 and 16 with or without one, `ThemeColor` works there too.
 - Colours are used as written: `var(--x)` is not resolved.
 - next-themes 1.0 beta has a `themeColor` prop instead; its map moves to `colors`. It is applied before hydration here, and it does not rewrite the page's own tags.
 - React 18 apps that hydrate the whole document outside the Next.js App Router (React renders `<head>`): do not also render a theme-color `<meta>` there with React. The owned tag goes before it, and React 18 hydrates `<head>` children by position: it takes the owned tag for its own `<meta>`, logs the development warning that the `content` prop did not match, and may later rewrite or remove the tag until `ThemeColor` next updates it. The colour shown stays right and nothing else breaks. Without such a tag the owned tag is appended to `<head>`, which React 18 hydrates without a warning. React 19, and every Next.js App Router version, is unaffected. Both cases are tested on React 18 and 19.

@@ -176,7 +176,7 @@ Prefs are readable by every script on the page: never store secrets. The pre-pai
 ## Compatibility
 
 - React 18 and 19.
-- Next.js 14 and newer, App Router. For the Pages Router use `cookie-prefs/react` with `snapshotPrefs`. `>=14` is the supported range; the project's end-to-end tests do not cover every Next.js major.
+- Next.js 14 and newer. `cookie-prefs/theme` works in the App Router and the [Pages Router](docs/theme.md#migration); `cookie-prefs/next` and `cookie-prefs/theme/next` are for the App Router, so for other prefs in the Pages Router use `cookie-prefs/react` with `snapshotPrefs`. `>=14` is the supported range; the project's end-to-end tests do not cover every Next.js major.
 - CI runs lint, type checks, build and tests on Node.js 22 and 24, on Linux, Windows and macOS. The package declares no `engines`.
 - ESM and CJS builds with types for every entry.
 
