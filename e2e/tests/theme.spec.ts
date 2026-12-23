@@ -66,6 +66,30 @@ test.describe('theme: cookie-prefs/theme with attribute="class"', () => {
     });
   }
 
+  // The `watch` fixture fails the test on a hydration error.
+  test('content streamed after the provider hydrated keeps its server HTML', async ({ page, context }, info) => {
+    await seed(context, env(info).baseURL, { theme: 'dark' });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __streamed?: Element };
+      new MutationObserver(() => {
+        const element = document.querySelector('[data-testid="theme"]');
+        if (element?.textContent === '') w.__streamed ??= element; // rendered on the server: no theme yet
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto('/theme/streamed');
+    await hydrated(page);
+    await expect(page.getByTestId('theme')).toHaveText('dark');
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __streamed?: Element }).__streamed === document.querySelector('[data-testid="theme"]'),
+      ),
+      'the streamed element is hydrated, not replaced',
+    ).toBe(true);
+    await expect(page.getByTestId('resolved')).toHaveText('dark');
+    await page.getByTestId('toggle').click();
+    await expect(page.getByTestId('theme')).toHaveText('light');
+  });
+
   test('next-themes value in localStorage is picked up when there is no cookie', async ({ page, context, watch }) => {
     await page.goto('/theme');
     await hydrated(page);

@@ -1,11 +1,10 @@
-import { definePrefs, pref, type CookieOptions } from 'cookie-prefs';
+import { definePrefs, pref, type CookieOptions, type Pref } from 'cookie-prefs';
 import {
   createContext,
   useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
-  useReducer,
   useState,
   useSyncExternalStore,
   type DetailedHTMLProps,
@@ -86,10 +85,19 @@ export interface UseThemeProps<T extends string = string> {
   systemTheme?: 'light' | 'dark' | undefined;
 }
 
-const Context = createContext<UseThemeProps | undefined>(undefined);
+/**
+ * What the provider shares: the store, never the theme itself. A context value that
+ * changed when the theme resolves right after hydration would make React drop the server
+ * HTML of every Suspense boundary below that is still streaming or loading its code, or
+ * report a mismatch there. `useTheme()` subscribes on its own instead, so a boundary
+ * that hydrates late starts from `undefined` too, like its HTML.
+ */
+type Shared = Pick<UseThemeProps, 'setTheme' | 'forcedTheme' | 'themes'> & {
+  handle: Pick<Pref<string>, 'subscribe' | 'get'>;
+  enableSystem?: boolean;
+};
 
-/** What `useTheme()` returns outside a provider, as in next-themes. */
-const outside: UseThemeProps = { setTheme: () => {}, themes: [] };
+const Context = createContext<Shared | undefined>(undefined);
 
 const DEFAULT_THEMES = ['light', 'dark'];
 
@@ -108,6 +116,9 @@ const subscribeSystem = (onChange: () => void) => {
 };
 
 const none = () => undefined;
+
+/** Used by `useTheme()` outside a provider: no themes and a setter that does nothing, as in next-themes. */
+const outside = { setTheme: none, themes: [], handle: { subscribe: () => none, get: none } } as unknown as Shared;
 
 /** Text of the cookie of this (encoded) name as stored, valid or not; `undefined` when absent. */
 const textOf = (name: string) => ('; ' + document.cookie).split('; ' + name + '=')[1]?.split(';')[0];
@@ -139,7 +150,7 @@ const seen = new Set<string>();
 export function ThemeProvider(props: ThemeProviderProps): ReactElement;
 export function ThemeProvider(props: ThemeProviderProps): ReactElement {
   // Like next-themes, a nested provider only passes its children through.
-  return useContext(Context) ? <>{props.children}</> : <Theme {...props} />;
+  return useContext(Context) ? (props.children as ReactElement) : <Theme {...props} />;
 }
 
 function Theme({
@@ -147,7 +158,7 @@ function Theme({
   themes = DEFAULT_THEMES,
   forcedTheme,
   enableSystem = true,
-  disableTransitionOnChange = false,
+  disableTransitionOnChange,
   enableColorScheme = true,
   storageKey = 'theme',
   defaultTheme = enableSystem ? 'system' : 'light',
@@ -203,8 +214,6 @@ function Theme({
   // (next-themes #375). `undefined` during SSR and hydration, as in next-themes.
   const theme = useSyncExternalStore(handle.subscribe, handle.get, none);
   const systemTheme = useSyncExternalStore(subscribeSystem, system, none);
-  const resolvedTheme = theme == 'system' && enableSystem ? systemTheme : theme;
-  const [, refresh] = useReducer((n: number) => n + 1, 0);
 
   // Runs on mount, so it also restores `<html>` after React reset it on a remount
   // (Strict Mode), and on every change. It reads the current cookie, never rendered
@@ -241,28 +250,19 @@ function Theme({
     paint(config, handle.get());
     if (resume) resume();
     // Something without a notification (a server `Set-Cookie`, another library) may have
-    // changed the cookie while the tab was hidden: repaint, and re-render so the hook
-    // reads the cookie again.
+    // changed the cookie or `<html>` while the tab was hidden: repaint. The pref's own
+    // store re-reads the cookie then, for the hooks.
     const onVisible = () => {
-      if (document.visibilityState == 'visible') {
-        paint(config, handle.get());
-        refresh();
-      }
+      if (document.visibilityState == 'visible') paint(config, handle.get());
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [config, handle, theme, systemTheme, disableTransitionOnChange, nonce]);
 
-  const context = useMemo<UseThemeProps>(
-    () => ({
-      theme,
-      setTheme,
-      forcedTheme,
-      resolvedTheme,
-      themes: themeList,
-      systemTheme: enableSystem ? systemTheme : undefined,
-    }),
-    [theme, setTheme, forcedTheme, resolvedTheme, themeList, enableSystem, systemTheme],
+  // The other values are keyed like the handle.
+  const context = useMemo(
+    () => ({ handle, setTheme, forcedTheme, themes: themeList, enableSystem }),
+    [handle, forcedTheme],
   );
 
   // Evaluated per render: on the server there is no `document`.
@@ -294,5 +294,13 @@ function Theme({
  */
 export function useTheme<T extends string = string>(): UseThemeProps<T>;
 export function useTheme(): UseThemeProps {
-  return useContext(Context) ?? outside;
+  const { handle, setTheme, forcedTheme, themes, enableSystem } = useContext(Context) ?? outside;
+  const theme = useSyncExternalStore(handle.subscribe, handle.get, none);
+  const os = useSyncExternalStore(subscribeSystem, system, none);
+  const systemTheme = enableSystem ? os : undefined;
+  const resolvedTheme = theme == 'system' && enableSystem ? os : theme;
+  return useMemo(
+    () => ({ theme, setTheme, forcedTheme, resolvedTheme, themes, systemTheme }),
+    [theme, setTheme, forcedTheme, resolvedTheme, themes, systemTheme],
+  );
 }
