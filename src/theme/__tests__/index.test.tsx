@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { act, Profiler, StrictMode, version, type ComponentType, type ReactNode } from 'react';
+import { act, lazy, Profiler, StrictMode, Suspense, version, type ComponentType, type ReactNode } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -422,6 +422,20 @@ describe('props', () => {
     expect(html.hasAttribute('data-x')).toBe(false);
   });
 
+  it('nested providers accept any children', () => {
+    const errors = vi.spyOn(console, 'error');
+    const container = render(
+      <ThemeProvider>
+        <ThemeProvider>
+          a<i>b</i>
+        </ThemeProvider>
+        <ThemeProvider />
+      </ThemeProvider>,
+    );
+    expect(container.textContent).toMatch(/ab$/);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
   it('keeps its store across renders with new but equal array and object literals', () => {
     render(app({ themes: ['light', 'dark'], value: { dark: 'd' } }));
     const first = current.setTheme;
@@ -727,6 +741,31 @@ describe('SSR and hydration', () => {
     expect(html.className).toBe('dark');
     // the server element keeps its nonce
     expect(container.querySelector('script')!.getAttribute('nonce')).toBe('abc');
+  });
+
+  it('hydrates a Suspense boundary that becomes ready after the theme resolved', async () => {
+    document.cookie = 'theme=dark';
+    const tree = (Content: ComponentType) => (
+      <ThemeProvider attribute="class">
+        <Suspense fallback="wait">
+          <Content />
+        </Suspense>
+      </ThemeProvider>
+    );
+    const markup = serve(tree(Probe));
+    let load!: (module: { default: ComponentType }) => void;
+    const Late = lazy(() => new Promise<{ default: ComponentType }>((resolve) => (load = resolve)));
+    renders = [];
+    const { container, errors, recoverable } = await hydrate(tree(Late), markup);
+    const element = container.querySelector('p')!;
+    expect(html.className).toBe('dark'); // the provider is hydrated, the boundary is not
+    expect(element.textContent).toBe('undefined undefined');
+    await act(async () => load({ default: Probe }));
+    expect(renders[0]).toEqual([undefined, undefined, undefined]);
+    expect(element.textContent).toBe('dark dark');
+    expect(container.querySelector('p')).toBe(element); // hydrated, not rendered again
+    expect(errors).not.toHaveBeenCalled();
+    expect(recoverable).not.toHaveBeenCalled();
   });
 
   it('keeps a mounted guard working', async () => {
