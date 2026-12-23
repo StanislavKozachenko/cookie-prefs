@@ -55,7 +55,7 @@ A pref written on the server with `toCookie()` (a Server Action, middleware) is 
 
 ### Values with a percent sign in middleware
 
-Next.js 14, 15 and 16 URI-decode the value of a cookie set on a middleware (`proxy`) response twice when they pass it on to the same request. A value that contains `%` then reaches `getPrefs` and `mode="server"` changed (`%2F` becomes `/`), and one with a bare `%`, such as `50%`, makes that request fail with `URIError: URI malformed` and a 500. The cookie the browser gets is correct. Only `pref.string()`, `pref.json()` and `pref.custom()` values can hold a `%`: write those in a Server Action or on the client instead, or append the `Set-Cookie` header yourself (the `setCookie` helper in the [core guide](core.md#builders)), in which case the same request still reads the old value.
+Next.js 14, 15 and 16 URI-decode the value of a cookie set on a middleware (`proxy`) response twice when they pass it on to the same request. A value that contains `%` then reaches `getPrefs` and `mode="server"` changed (`%2F` becomes `/`), and one with a bare `%`, such as `50%`, makes that request fail with `URIError: URI malformed` and a 500. The cookie the browser gets is correct. It matters mostly for `pref.string()`, `pref.json()` and `pref.custom()`: write values that may hold a `%` in a Server Action or on the client instead, or append the `Set-Cookie` header yourself (the `setCookie` helper in the [core guide](core.md#builders)), in which case the same request still reads the old value.
 
 ## Nonce
 
