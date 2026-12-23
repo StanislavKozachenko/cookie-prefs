@@ -10,6 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.2.7] - 2026-12-23
+
+### Fixed
+
+- keep the server html of suspense boundaries that hydrate late (#181)
+
+### Changed
+
+- warn about percent signs in cookies set by next.js middleware (#183)
+
+---
+
 ## [0.2.6] - 2026-12-22
 
 ### Fixed
