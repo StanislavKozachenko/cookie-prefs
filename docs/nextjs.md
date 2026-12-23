@@ -53,6 +53,10 @@ export function DensityToggle() {
 
 A pref written on the server with `toCookie()` (a Server Action, middleware) is not announced to client hooks. Where the CookieStore API exists, the store receives its `change` event, re-reads `document.cookie`, and updates hooks and the `<html>` reflection. Elsewhere (Safari before 18.4, Firefox before 140) hooks and the reflection keep the old value until the tab becomes visible again (the store then re-reads `document.cookie` for every subscribed pref, which includes every pref a hook uses, and `PrefsProvider` re-applies the reflection of the others) or the page re-renders with a new snapshot (`mode="server"`). When the UI must update immediately, also call the client `set()`.
 
+### Values with a percent sign in middleware
+
+Next.js 14, 15 and 16 URI-decode the value of a cookie set on a middleware (`proxy`) response twice when they pass it on to the same request. A value that contains `%` then reaches `getPrefs` and `mode="server"` changed (`%2F` becomes `/`), and one with a bare `%`, such as `50%`, makes that request fail with `URIError: URI malformed` and a 500. The cookie the browser gets is correct. Only `pref.string()`, `pref.json()` and `pref.custom()` values can hold a `%`: write those in a Server Action or on the client instead, or append the `Set-Cookie` header yourself (the `setCookie` helper in the [core guide](core.md#builders)), in which case the same request still reads the old value.
+
 ## Nonce
 
 Pass a CSP nonce with `<PrefsProvider prefs={prefs} nonce={nonce}>`, for example from `(await headers()).get('x-nonce') ?? undefined` (`get()` returns `string | null`, the prop takes `string | undefined`). See also [security and platform notes](security.md).
