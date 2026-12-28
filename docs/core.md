@@ -96,6 +96,8 @@ A cookie holding `cozy` then reads as `'comfortable'` everywhere: `get()`, `read
 
 `Path=/`, `SameSite=Lax`, `Max-Age` of 400 days (the cap browsers enforce; every write refreshes it), no `Domain`, and `Secure` added automatically on `https:` pages for browser writes. `toCookie()` omits `Secure` unless you set it. Change them for all prefs in `definePrefs(shape, options)` or per pref with `.options()`. An option set to `undefined` (or `null` in JavaScript) counts as not set and falls through to the earlier `.options()`, then the `definePrefs` options, then the default, so a conditional such as `{ domain: isProd ? 'example.com' : undefined }` is safe. `prefix: '__Host-'` opts into a cookie prefix and also needs `secure: true`, the default `path` and no `domain`.
 
+> **Changing `domain` or `path` of a pref that is already in use needs a new cookie name.** To a browser a cookie with another `domain` or `path` is another cookie, so visitors who have the old one then hold two of the same name, and the old one is usually read first: `set()` and `setTheme()` seem to do nothing for them, for up to 400 days. Change the name in the same release, with `.options({ name })`, another `prefix`, or `storageKey` for the theme. These visitors start from the default once.
+
 ## `cookie-prefs/react` outside Next.js
 
 `usePref(pref)` returns `[value, setValue]`. Every component using the same pref stays in sync, also across tabs.

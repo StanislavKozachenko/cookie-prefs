@@ -70,7 +70,7 @@ The swap is normally the import alone. How each prop compares:
 | `value`                     | Same for the themes it maps, and the inline script applies it to `data-*` too. A theme it does not map is written by its own name, where next-themes' client writes no class or attribute |
 | `themeColor` (1.0 beta)     | `<ThemeColor colors={...} />` from `cookie-prefs/theme/color`, inside `ThemeProvider`              |
 
-`cookie` is the one prop next-themes does not have: `path`, `domain`, `maxAge`, `sameSite`, `secure` and `partitioned` of the theme cookie, with the same defaults as any other pref.
+`cookie` is the one prop next-themes does not have: `path`, `domain`, `maxAge`, `sameSite`, `secure` and `partitioned` of the theme cookie, with the same defaults as any other pref. When you add or change `domain` or `path` on a site that already stores themes in a cookie, change `storageKey` too: the old cookie would [hide the new one](core.md#cookie-options-and-defaults), and returning visitors could not switch the theme.
 
 ```tsx
 // one theme for all subdomains
@@ -176,6 +176,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 - A forced `'system'` is resolved by the script too, and `color-scheme` is set the same way before and after hydration.
 - `theme`, `resolvedTheme` and `systemTheme` are `undefined` during SSR and hydration and resolve right after. next-themes returns the `localStorage` value during hydration and so needs a mounted guard to avoid a mismatch.
 - Only `class` and `data-*` attributes are supported (enforced by the types).
+- With cookies blocked in the browser, `setTheme()` changes nothing and the theme stays the default. next-themes switches it until the next load.
 - Other tabs are followed through the core (CookieStore, or BroadcastChannel) instead of the `storage` event.
 - The inline script is fixed source rather than a stringified function, and renders without the React 19 script warning.
 - The stored theme can be read on the server with `getTheme()` / `readTheme()` (see above); next-themes has no server helper.
