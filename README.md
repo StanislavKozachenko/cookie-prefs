@@ -38,7 +38,7 @@ They combine: filters and pagination belong in the URL, the theme and layout in 
 npm install cookie-prefs
 ```
 
-Peer dependencies, both optional: `react >=18` (for `cookie-prefs/react`, `cookie-prefs/next`, `cookie-prefs/theme`) and `next >=14` (for `cookie-prefs/next`).
+Peer dependencies, both optional: `react >=18` (for `cookie-prefs/react`, `cookie-prefs/next`, `cookie-prefs/theme`) and `next >=14` (for `cookie-prefs/next` and `cookie-prefs/theme/next`).
 
 ## Quick start (Next.js App Router)
 
@@ -96,17 +96,28 @@ const [{ theme, sidebar }, set] = usePrefs(prefs)
 set({ sidebar: false, theme: 'dark' })
 ```
 
-Read it in a Server Component (this makes the route dynamic):
+Read it in a Server Component, inside `<Suspense>`:
 
 ```tsx
+import { Suspense } from 'react'
 import { getPrefs } from 'cookie-prefs/next'
 import { prefs } from './prefs'
 
-export default async function Page() {
+async function Dashboard() {
   const { sidebar, pageSize } = await getPrefs(prefs) // typed: boolean, number
   return <Shell collapsed={!sidebar} pageSize={pageSize} />
 }
+
+export default function Page() {
+  return (
+    <Suspense>
+      <Dashboard />
+    </Suspense>
+  )
+}
 ```
+
+Reading cookies makes the route dynamic. With [Cache Components](docs/nextjs.md#cache-components), which `create-next-app` turns on in new apps, only the part inside `<Suspense>` is, and reading them outside of it fails the build. Without Cache Components the `<Suspense>` is optional.
 
 Write it on the server with `toCookie`, for example in a Server Action:
 

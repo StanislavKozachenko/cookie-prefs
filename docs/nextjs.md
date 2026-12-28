@@ -21,7 +21,13 @@ In `script` mode the inline script has already put the right attributes on `<htm
 
 Put `suppressHydrationWarning` on `<html>`: the inline script changes its attributes before React hydrates.
 
-With Cache Components, `mode="server"` needs `export const instant = false` in the layout, and `getPrefs` must be called inside `<Suspense>`.
+### Cache Components
+
+`create-next-app` sets `cacheComponents: true` in the `next.config.ts` of new Next.js 16 apps. Reading request cookies outside `<Suspense>` then fails the build ("encountered uncached or runtime data during prerendering"):
+
+- `mode="script"` reads none and works as it is.
+- Call `getPrefs` in a component inside `<Suspense>`, as in the Quick start in the README: the rest of the page stays static.
+- `mode="server"`, and [`getTheme`](theme.md#reading-the-theme-on-the-server) in the root layout, cannot be wrapped that way. Add `export const instant = false` to that layout: its routes are then rendered on every request.
 
 ## Refreshing server output
 
