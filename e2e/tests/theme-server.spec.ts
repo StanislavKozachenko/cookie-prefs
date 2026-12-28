@@ -66,4 +66,18 @@ test.describe('theme: getTheme() from cookie-prefs/theme/next renders the stored
       expect(await cls(page)).toEqual([theme]);
     }
   });
+
+  test('router.refresh() after setTheme keeps the class of the theme shown', async ({ page, context }, info) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await seed(context, env(info).baseURL, { theme: 'dark' });
+    await page.goto('/theme-server');
+    await hydrated(page);
+    for (const [theme, shown] of [['system', 'dark'], ['light', 'light'], ['system', 'dark']] as const) {
+      await page.getByTestId(`set-${theme}`).click();
+      await page.getByTestId('refresh').click();
+      // the refreshed render is in, `<html className>` with it
+      await expect(page.getByTestId('server-theme')).toHaveText(theme);
+      expect(await cls(page), `<html> class after ${theme}`).toEqual([shown]);
+    }
+  });
 });

@@ -14,7 +14,7 @@ import {
   type ScriptHTMLAttributes,
   type SetStateAction,
 } from 'react';
-import { media, paint, pauseTransitions, system, themeScript, type Config } from './script';
+import { media, paint, system, themeScript, withoutTransitions, type Config } from './script';
 
 /** `class` or any `data-*` attribute on `<html>`. */
 export type Attribute = `data-${string}` | 'class';
@@ -99,20 +99,18 @@ type Shared = Pick<UseThemeProps, 'setTheme' | 'forcedTheme' | 'themes'> & {
 
 const Context = createContext<Shared | undefined>(undefined);
 
-const DEFAULT_THEMES = ['light', 'dark'];
-
 // React 18 warns about `useLayoutEffect` during SSR; the effects only matter in the browser.
 const useLayout = typeof document == 'undefined' ? useEffect : useLayoutEffect;
 
 // Safari and iOS before 14 only have the older `addListener` / `removeListener`.
 const subscribeSystem = (onChange: () => void) => {
   const query = media();
-  if (query?.addEventListener) query.addEventListener('change', onChange);
-  else query?.addListener(onChange);
-  return () => {
-    if (query?.removeEventListener) query.removeEventListener('change', onChange);
-    else query?.removeListener(onChange);
+  const listen = (method: 'add' | 'remove') => {
+    if (query?.[`${method}EventListener`]) query[`${method}EventListener`]('change', onChange);
+    else query?.[`${method}Listener`](onChange);
   };
+  listen('add');
+  return () => listen('remove');
 };
 
 const none = () => undefined;
@@ -155,7 +153,7 @@ export function ThemeProvider(props: ThemeProviderProps): ReactElement {
 
 function Theme({
   children,
-  themes = DEFAULT_THEMES,
+  themes = ['light', 'dark'],
   forcedTheme,
   enableSystem = true,
   disableTransitionOnChange,
@@ -178,8 +176,8 @@ function Theme({
     ([] as string[]).concat(attribute),
     dom,
     defaultTheme,
-    forcedTheme || null,
-    enableSystem ? 1 : 0,
+    forcedTheme,
+    enableSystem,
     // `color-scheme` for other themes: the default when it is light or dark, as in next-themes
     enableColorScheme ? (/^(light|dark)$/.test(defaultTheme) ? defaultTheme : '') : null,
   ];
@@ -215,6 +213,8 @@ function Theme({
   const theme = useSyncExternalStore(handle.subscribe, handle.get, none);
   const systemTheme = useSyncExternalStore(subscribeSystem, system, none);
 
+  const repaint = () => paint(config, handle.get());
+
   // Runs on mount, so it also restores `<html>` after React reset it on a remount
   // (Strict Mode), and on every change. It reads the current cookie, never rendered
   // state, so re-running on an <Activity> reveal cannot bring an old theme back.
@@ -246,18 +246,21 @@ function Theme({
     } catch {
       // storage or cookies unavailable: keep the default
     }
-    const resume = disableTransitionOnChange && pauseTransitions(nonce);
-    paint(config, handle.get());
-    if (resume) resume();
+    if (disableTransitionOnChange) withoutTransitions(nonce, repaint);
     // Something without a notification (a server `Set-Cookie`, another library) may have
     // changed the cookie or `<html>` while the tab was hidden: repaint. The pref's own
     // store re-reads the cookie then, for the hooks.
     const onVisible = () => {
-      if (document.visibilityState == 'visible') paint(config, handle.get());
+      if (document.visibilityState == 'visible') repaint();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [config, handle, theme, systemTheme, disableTransitionOnChange, nonce]);
+
+  // React writes `<html className>` when that prop changes (rendered from `getTheme()`,
+  // then `router.refresh()`), and it knows nothing of the class set here. The same render
+  // reaches this provider, so paint again after each one.
+  useLayout(repaint);
 
   // The other values are keyed like the handle.
   const context = useMemo(

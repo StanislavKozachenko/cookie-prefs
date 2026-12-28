@@ -9,8 +9,9 @@ export type Config = [
   attributes: readonly string[],
   dom: Readonly<Record<string, string>>,
   fallback: string,
-  forced: string | null,
-  enableSystem: 0 | 1,
+  /** `undefined` is `null` in the script's JSON. */
+  forced: string | undefined,
+  enableSystem: boolean,
   /** `color-scheme` used for themes other than light and dark; `null` when disabled. */
   colorScheme: string | null,
 ];
@@ -74,7 +75,7 @@ export const paint = ([, , attributes, dom, , forced, enableSystem, colorScheme]
   for (const attribute of attributes)
     try {
       if (attribute == 'class') {
-        for (const k in dom) h.classList.remove(dom[k]!);
+        for (const k in dom) if (dom[k] != name) h.classList.remove(dom[k]!);
         h.classList.add(name);
       } else h.setAttribute(attribute, name);
     } catch {
@@ -84,18 +85,16 @@ export const paint = ([, , attributes, dom, , forced, enableSystem, colorScheme]
 };
 
 /**
- * Disable CSS transitions until the next tick, like next-themes. The style element
- * carries the nonce, so a strict `style-src 'nonce-…'` policy allows it. Returns the
- * function that re-enables them once the theme is applied.
+ * Run `change` with CSS transitions disabled until the next tick, like next-themes. The
+ * style element carries the nonce, so a strict `style-src 'nonce-…'` policy allows it.
  */
-export const pauseTransitions = (nonce: string | undefined) => {
+export const withoutTransitions = (nonce: string | undefined, change: () => void) => {
   const css = document.createElement('style');
   if (nonce) css.setAttribute('nonce', nonce);
   css.textContent = '*,*::before,*::after{transition:none!important}';
-  document.head.appendChild(css);
-  return () => {
-    // Read a computed value to force a restyle with transitions off, then re-enable.
-    void getComputedStyle(document.documentElement).opacity;
-    setTimeout(() => css.remove(), 1);
-  };
+  document.head.append(css);
+  change();
+  // Read a computed value to force a restyle with transitions off, then re-enable.
+  void getComputedStyle(document.documentElement).opacity;
+  setTimeout(() => css.remove(), 1);
 };
