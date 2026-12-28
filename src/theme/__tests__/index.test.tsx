@@ -270,10 +270,10 @@ describe('useTheme', () => {
   it('keeps its store and effects across renders with a new but equal cookie literal', () => {
     render(app({ cookie: { sameSite: 'strict' } }));
     const first = current.setTheme;
-    const paint = vi.spyOn(html, 'setAttribute');
+    const listen = vi.spyOn(document, 'addEventListener'); // the main effect attaches a listener
     rerender(app({ cookie: { sameSite: 'strict' } }));
     expect(current.setTheme).toBe(first);
-    expect(paint).not.toHaveBeenCalled();
+    expect(listen).not.toHaveBeenCalled();
     rerender(app({ cookie: { sameSite: 'none', secure: true } }));
     expect(current.setTheme).not.toBe(first);
     const write = vi.spyOn(Document.prototype, 'cookie', 'set');
@@ -447,6 +447,39 @@ describe('props', () => {
   });
 });
 
+describe('an <html> that React renders', () => {
+  /** A root layout with the class from `getTheme()`: none for `'system'`. */
+  const layout = (theme?: string) => (
+    <html className={theme} suppressHydrationWarning>
+      <body>{app({ attribute: 'class' })}</body>
+    </html>
+  );
+
+  it('keeps the painted class when a refresh renders another className', async () => {
+    system.set(true);
+    document.cookie = 'theme=dark; Path=/';
+    html.innerHTML = ssr(layout('dark')).replace(/^<html[^>]*>|<\/html>$/g, '');
+    html.className = 'dark';
+    await act(async () => {
+      root = hydrateRoot(document, layout('dark'));
+    });
+    set('system');
+    expect(html.className).toBe('dark');
+    // `router.refresh()`: React removes the class it rendered
+    act(() => root!.render(layout()));
+    expect(html.className).toBe('dark');
+  });
+
+  it('leaves the shown class in place while painting it again', () => {
+    render(app({ attribute: 'class' }));
+    const remove = vi.spyOn(DOMTokenList.prototype, 'remove');
+    rerender(app({ attribute: 'class' }));
+    expect(html.className).toBe('light');
+    // removing and adding it back restyles the whole document
+    expect(remove.mock.calls.flat()).toEqual(['dark', 'system']);
+  });
+});
+
 describe('disableTransitionOnChange', () => {
   const styles = () => [...document.head.querySelectorAll('style')];
   const tick = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
@@ -456,7 +489,7 @@ describe('disableTransitionOnChange', () => {
     await tick(); // the mount's own pause ends
     expect(styles()).toHaveLength(0);
 
-    const append = vi.spyOn(document.head, 'appendChild');
+    const append = vi.spyOn(document.head, 'append');
     const write = vi.spyOn(html, 'setAttribute');
     const restyle = vi.spyOn(window, 'getComputedStyle');
     set('dark');
@@ -467,10 +500,10 @@ describe('disableTransitionOnChange', () => {
     expect(style!.textContent).toBe('*,*::before,*::after{transition:none!important}');
     // style first, then the theme, then a forced restyle while transitions are off
     const [added] = append.mock.invocationCallOrder;
-    const written = write.mock.invocationCallOrder.at(-1)!;
-    expect(added).toBeLessThan(written);
+    const [written] = write.mock.invocationCallOrder;
+    expect(added).toBeLessThan(written!);
     expect(restyle).toHaveBeenCalledWith(html);
-    expect(restyle.mock.invocationCallOrder[0]).toBeGreaterThan(written);
+    expect(restyle.mock.invocationCallOrder[0]).toBeGreaterThan(written!);
     await tick();
     expect(styles()).toHaveLength(0);
   });
