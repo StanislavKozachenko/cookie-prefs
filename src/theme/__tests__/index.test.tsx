@@ -448,25 +448,31 @@ describe('props', () => {
 });
 
 describe('an <html> that React renders', () => {
-  /** A root layout with the class from `getTheme()`: none for `'system'`. */
+  /**
+   * Stands in for `<html className>` from `getTheme()` (the e2e app has the real one):
+   * writes the class when the prop changes, in the commit that renders the provider and
+   * before its effects. No class for `'system'`.
+   */
+  const HtmlClass = ({ name = '' }: { name?: string }) => {
+    React.useLayoutEffect(() => {
+      html.className = name;
+    }, [name]);
+    return null;
+  };
   const layout = (theme?: string) => (
-    <html className={theme} suppressHydrationWarning>
-      <body>{app({ attribute: 'class' })}</body>
-    </html>
+    <ThemeProvider attribute="class">
+      <HtmlClass {...(theme && { name: theme })} />
+      <Probe />
+    </ThemeProvider>
   );
 
-  it('keeps the painted class when a refresh renders another className', async () => {
+  it('keeps the painted class when a refresh renders another className', () => {
     system.set(true);
     document.cookie = 'theme=dark; Path=/';
-    html.innerHTML = ssr(layout('dark')).replace(/^<html[^>]*>|<\/html>$/g, '');
-    html.className = 'dark';
-    await act(async () => {
-      root = hydrateRoot(document, layout('dark'));
-    });
+    render(layout('dark'));
     set('system');
     expect(html.className).toBe('dark');
-    // `router.refresh()`: React removes the class it rendered
-    act(() => root!.render(layout()));
+    rerender(layout()); // `router.refresh()`: React removes the class it rendered
     expect(html.className).toBe('dark');
   });
 
