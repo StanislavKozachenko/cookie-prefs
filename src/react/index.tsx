@@ -127,8 +127,9 @@ export interface PrefsProviderProps {
    * first value is rendered; a later one is still applied on `<html>`. It runs before
    * paint on the initial document and is inert on the client, so React does not warn
    * about it. The provider applies its reflections again with plain DOM calls, without
-   * running it, on mount (React can reset `<html>` attributes on remount) and whenever
-   * the tab becomes visible, so reflections also follow changes made in other tabs to
+   * running it, on mount (React can reset `<html>` attributes on remount), with a new
+   * `snapshot` (a server write without CookieStore fires no event) and whenever the tab
+   * becomes visible, so reflections also follow changes made in other tabs to
    * prefs that nothing in this tab subscribes to.
    */
   script?: string | undefined;
@@ -164,7 +165,7 @@ export function PrefsProvider({ children, snapshot, script, nonce }: PrefsProvid
     reapply(script);
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [script]);
+  }, [script, snapshot]);
 
   // Only the first script is rendered: it ran (or not) when the page was parsed, the
   // client copy is inert, and new text on a hydrated script is an `innerHTML` write

@@ -323,6 +323,22 @@ describe('reflection on <html>', () => {
     expect(document.querySelector('p')!.textContent).toBe('dark false ');
   });
 
+  it('and the hooks follow a new snapshot, after a server write nothing announced', () => {
+    // No CookieStore: the `Set-Cookie` of a Server Function fires nothing, but the page
+    // renders again with the new snapshot
+    const prefs = make();
+    const before = snapshotPrefs(prefs, '');
+    render(app(prefs, { snapshot: before }));
+    document.cookie = 'theme=dark';
+    document.cookie = 'sidebar=false';
+    act(() => root!.render(app(prefs, { snapshot: before })));
+    expect(html.className).toBe('system'); // the same snapshot: nothing to apply
+    act(() => root!.render(app(prefs, { snapshot: snapshotPrefs(prefs, document.cookie) })));
+    expect(document.querySelector('p')!.textContent).toBe('dark false ');
+    expect(html.className).toBe('dark');
+    expect(html.getAttribute('data-sidebar')).toBe('false');
+  });
+
   describe('under enforced Trusted Types', () => {
     let restore = () => {};
     afterEach(() => restore());
