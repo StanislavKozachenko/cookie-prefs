@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, StrictMode, version, type ReactNode } from 'react';
+import { act, StrictMode, useLayoutEffect, version, type ReactNode } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -331,12 +331,43 @@ describe('reflection on <html>', () => {
     render(app(prefs, { snapshot: before }));
     document.cookie = 'theme=dark';
     document.cookie = 'sidebar=false';
-    act(() => root!.render(app(prefs, { snapshot: before })));
-    expect(html.className).toBe('system'); // the same snapshot: nothing to apply
     act(() => root!.render(app(prefs, { snapshot: snapshotPrefs(prefs, document.cookie) })));
     expect(document.querySelector('p')!.textContent).toBe('dark false ');
     expect(html.className).toBe('dark');
     expect(html.getAttribute('data-sidebar')).toBe('false');
+  });
+
+  it('is kept when React writes another <html className> in the same commit', () => {
+    // Stands in for a layout that renders `<html className>`, e.g. one per route (the React
+    // Router e2e app has the real one): written before the provider's effects.
+    const HtmlClass = ({ name }: { name: string }) => {
+      useLayoutEffect(() => {
+        html.className = name;
+      }, [name]);
+      return null;
+    };
+    const prefs = make();
+    const script = prefsScript(prefs);
+    const snapshot = snapshotPrefs(prefs, (document.cookie = 'theme=dark'));
+    const layout = (name: string) => (
+      <PrefsProvider script={script} snapshot={snapshot}>
+        <HtmlClass name={name} />
+      </PrefsProvider>
+    );
+    render(layout('home'));
+    expect(html.className).toBe('home dark');
+    act(() => root!.render(layout('wide')));
+    expect(html.className).toBe('wide dark');
+  });
+
+  it('leaves the shown class in place while applying it again', () => {
+    const prefs = make();
+    render(bare(prefs));
+    const remove = vi.spyOn(DOMTokenList.prototype, 'remove');
+    act(() => root!.render(bare(prefs)));
+    expect(html.className).toBe('system');
+    // removing and adding it back restyles the whole document
+    expect(remove.mock.calls.flat()).toEqual(['light', 'dark']);
   });
 
   describe('under enforced Trusted Types', () => {

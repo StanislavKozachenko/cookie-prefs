@@ -127,9 +127,10 @@ export interface PrefsProviderProps {
    * first value is rendered; a later one is still applied on `<html>`. It runs before
    * paint on the initial document and is inert on the client, so React does not warn
    * about it. The provider applies its reflections again with plain DOM calls, without
-   * running it, on mount (React can reset `<html>` attributes on remount), with a new
-   * `snapshot` (a server write without CookieStore fires no event) and whenever the tab
-   * becomes visible, so reflections also follow changes made in other tabs to
+   * running it, on mount (React can reset `<html>` attributes on remount), each time
+   * the provider renders (React may have written `<html className>` in the same commit,
+   * and a server write without CookieStore fires no event) and whenever the tab becomes
+   * visible, so reflections also follow changes made in other tabs to
    * prefs that nothing in this tab subscribes to.
    */
   script?: string | undefined;
@@ -156,7 +157,9 @@ export function PrefsProvider({ children, snapshot, script, nonce }: PrefsProvid
   const outer = useContext(Snapshot);
   const merged = useMemo(() => (snapshot ? { ...outer, ...snapshot } : outer), [outer, snapshot]);
   useLayout(() => {
-    if (!script) return;
+    // After every render: React writes `<html className>` when that prop changes (a layout
+    // with a class per route) and knows nothing of the classes set here. A new `snapshot`
+    // (a server write without CookieStore) arrives with a render too.
     // Nothing is executed: the config is read back from `script` and applied with DOM
     // calls, so neither CSP nor Trusted Types is involved.
     const onVisible = () => {
@@ -165,7 +168,7 @@ export function PrefsProvider({ children, snapshot, script, nonce }: PrefsProvid
     reapply(script);
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [script, snapshot]);
+  });
 
   // Only the first script is rendered: it ran (or not) when the page was parsed, the
   // client copy is inert, and new text on a hydrated script is an `innerHTML` write

@@ -67,6 +67,19 @@ test.describe('react router ui: set / reset', () => {
     expect(s.sidebar).toBe('true');
     expect(s.density).toBe('compact');
   });
+
+  test('client-side navigation: a route with its own <html className> keeps the reflected class', async ({ page, context, baseURL }) => {
+    await seed(context, baseURL!, { theme: 'dark' });
+    await page.goto('/');
+    await hydrated(page);
+    // React writes the whole `class` attribute; the root loader does not run, so the snapshot stays the same
+    await page.getByTestId('to-html-class').click();
+    await expect(page.getByRole('heading', { name: 'Html class' })).toBeVisible();
+    expect((await htmlState(page)).cls.sort()).toEqual(['dark', 'wide']);
+    await page.getByTestId('to-home').click();
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+    expect((await htmlState(page)).cls).toEqual(['dark']);
+  });
 });
 
 test.describe('react router crosstab: two pages, one context', () => {
