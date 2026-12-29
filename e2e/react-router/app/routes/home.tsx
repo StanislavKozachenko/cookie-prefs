@@ -19,6 +19,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <ServerValues values={loaderData} />
       <PrefsPanel />
       <Link data-testid="to-other" to="/other">other page</Link>
+      <Link data-testid="to-html-class" to="/html-class">html class page</Link>
     </main>
   );
 }
