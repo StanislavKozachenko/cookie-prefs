@@ -10,6 +10,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.2.8] - 2026-12-29
+
+### Fixed
+
+- apply reflections again when the snapshot changes (#190)
+- keep the class when a refresh renders another html classname (#188)
+
+### Changed
+
+- tell to rename a cookie when its domain or path changes (#194)
+- make the quick start build in new next.js apps (#192)
+
+---
+
 ## [0.2.7] - 2026-12-23
 
 ### Fixed
