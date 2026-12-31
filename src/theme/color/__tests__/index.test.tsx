@@ -186,6 +186,21 @@ describe('inline script', () => {
     expect(metas()).toEqual([{ content: '#123', media: null, ours: true }]);
   });
 
+  it('writes the colour of the default theme where document.cookie throws (sandboxed iframe)', () => {
+    const denied = () => {
+      throw new DOMException('The document is sandboxed and lacks the "allow-same-origin" flag.', 'SecurityError');
+    };
+    vi.stubGlobal('localStorage', { getItem: denied });
+    Object.defineProperty(document, 'cookie', { configurable: true, get: denied, set: denied });
+    try {
+      serverPage(<App props={{ defaultTheme: 'dark' }} />);
+      expect(metas()).toEqual([{ content: COLORS.dark, media: null, ours: true }]);
+    } finally {
+      delete (document as { cookie?: string }).cookie;
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does nothing without a theme script before it', () => {
     new Function(colorScript())();
     expect(metas()).toEqual([]);

@@ -50,6 +50,19 @@ const ssr = (node: ReactNode) => {
   }
 };
 
+/** A sandboxed iframe without `allow-same-origin`: `document.cookie` and storage throw. `restore` ends it. */
+const sandbox = () => {
+  const denied = () => {
+    throw new DOMException('The document is sandboxed and lacks the "allow-same-origin" flag.', 'SecurityError');
+  };
+  Object.defineProperty(document, 'cookie', { configurable: true, get: denied, set: denied });
+  vi.stubGlobal('localStorage', { getItem: denied, setItem: denied, removeItem: denied });
+  return () => {
+    delete (document as { cookie?: string }).cookie;
+    vi.unstubAllGlobals();
+  };
+};
+
 /** The inline script the server renders for these props. */
 const serverScript = (props: ThemeProviderProps = {}) => {
   const div = document.createElement('div');
@@ -99,6 +112,28 @@ describe('inline script and client parity', () => {
 
     setup();
     expect(clientApply(props)).toEqual(fromScript);
+  });
+});
+
+describe('sandboxed iframe (document.cookie throws)', () => {
+  it.each<[string, ThemeProviderProps, string]>([
+    ['the default theme', { attribute: 'class', defaultTheme: 'dark' }, 'dark'],
+    ['the system theme', { attribute: 'class' }, 'dark'],
+    ['a forced theme', { attribute: 'class', forcedTheme: 'light' }, 'light'],
+  ])('shows %s, before and after hydration', (_, props, expected) => {
+    mockSystem(true);
+    const script = serverScript(props);
+    const restore = sandbox();
+    try {
+      expect(() => new Function(script)()).not.toThrow();
+      const fromScript = state();
+      expect(fromScript).toMatchObject({ className: expected, colorScheme: expected });
+      resetHtml();
+      mockSystem(true);
+      expect(clientApply(props)).toEqual(fromScript);
+    } finally {
+      restore();
+    }
   });
 });
 

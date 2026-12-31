@@ -31,8 +31,8 @@ export const MEDIA = '(prefers-color-scheme: dark)';
  */
 const SOURCE =
   '(function(k,l,a,m,d,f,s,c){var h=document.documentElement,x,i,j;' +
-  "if(!f){x=('; '+document.cookie).split('; '+k+'=')[1];" +
-  "try{x=x!=null?decodeURIComponent(x.split(';')[0].replace(/^\"(.*)\"$/,'$1')):localStorage.getItem(l)}catch(e){x=null}" +
+  "if(!f){try{x=('; '+document.cookie).split('; '+k+'=')[1];" +
+  "x=x!=null?decodeURIComponent(x.split(';')[0].replace(/^\"(.*)\"$/,'$1')):localStorage.getItem(l)}catch(e){x=null}" +
   'f=x!=null&&{}.hasOwnProperty.call(m,x)?x:d}' +
   "if(f=='system'&&s)f=matchMedia('" +
   MEDIA +

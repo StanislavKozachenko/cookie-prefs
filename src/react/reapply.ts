@@ -16,21 +16,22 @@ export const reapply = (script?: string) => {
     // every `"`, so the first match is the boundary.
     const config = JSON.parse(JSON.parse(script!.slice(script!.indexOf('})("') + 3, -1))) as Reflection[];
     const h = document.documentElement;
-    const cookies = '; ' + document.cookie;
     for (let i = 0, p; (p = config[i++]); )
       try {
         const m = p[2] as Record<string, string> | 1 | 0 | null;
-        let v: string | null | undefined = cookies.split('; ' + p[0] + '=')[1];
-        if (v != null)
-          try {
+        let v: string | null | undefined;
+        try {
+          v = ('; ' + document.cookie).split('; ' + p[0] + '=')[1];
+          if (v != null) {
             v = decodeURIComponent(v.split(';')[0]!.replace(/^"(.*)"$/, '$1'));
             if (m === 1) {
               const n = parseFloat(v);
               v = n === +v && isFinite(n) ? '' + n : null;
             } else if (m) v = ({}).hasOwnProperty.call(m, v) ? m[v] : null;
-          } catch {
-            v = null;
           }
+        } catch {
+          v = null;
+        }
         v ??= p[3];
         for (let j = 0, t; (t = p[1][j++]); )
           if (t == 'class') {
