@@ -1,6 +1,6 @@
 {
   "name": "cookie-prefs",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "description": "Typed cookie-backed user preference state for React and Next.js",
   "keywords": [
     "react",

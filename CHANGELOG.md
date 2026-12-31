@@ -10,6 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.2.10] - 2026-12-31
+
+### Fixed
+
+- apply the defaults in a sandboxed iframe (#205)
+
+### Changed
+
+- tell to rename a cookie when partitioned changes (#203)
+- run the matrix on macos with one node version (#201)
+
+---
+
 ## [0.2.9] - 2026-12-29
 
 ### Fixed
