@@ -70,7 +70,7 @@ The swap is normally the import alone. How each prop compares:
 | `value`                     | Same for the themes it maps, and the inline script applies it to `data-*` too. A theme it does not map is written by its own name, where next-themes' client writes no class or attribute |
 | `themeColor` (1.0 beta)     | `<ThemeColor colors={...} />` from `cookie-prefs/theme/color`, inside `ThemeProvider`              |
 
-`cookie` is the one prop next-themes does not have: `path`, `domain`, `maxAge`, `sameSite`, `secure` and `partitioned` of the theme cookie, with the same defaults as any other pref. When you add or change `domain` or `path` on a site that already stores themes in a cookie, change `storageKey` too: the old cookie would [hide the new one](core.md#cookie-options-and-defaults), and returning visitors could not switch the theme.
+`cookie` is the one prop next-themes does not have: `path`, `domain`, `maxAge`, `sameSite`, `secure` and `partitioned` of the theme cookie, with the same defaults as any other pref. When you add or change `domain`, `path` or `partitioned` on a site that already stores themes in a cookie, change `storageKey` too: the old cookie would [hide the new one](core.md#cookie-options-and-defaults), and returning visitors could not switch the theme.
 
 ```tsx
 // one theme for all subdomains
