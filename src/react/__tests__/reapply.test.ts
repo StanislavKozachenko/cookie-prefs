@@ -38,6 +38,17 @@ const comparable = (classes: boolean) => {
   return { attrs: { ...attrs, class: classes && [...html.classList].sort() }, style };
 };
 
+/** A sandboxed iframe without `allow-same-origin`: `document.cookie` throws. `restore` ends it. */
+const sandbox = () => {
+  const denied = () => {
+    throw new DOMException('The document is sandboxed and lacks the "allow-same-origin" flag.', 'SecurityError');
+  };
+  Object.defineProperty(document, 'cookie', { configurable: true, get: denied, set: denied });
+  return () => {
+    delete (document as { cookie?: string }).cookie;
+  };
+};
+
 /** Run the inline script the way a browser runs it. */
 const runScript = (prefs: PrefsRecord) => new Function(prefsScript(prefs))();
 
@@ -242,6 +253,23 @@ describe('reapply', () => {
         run();
         expect(state()).toEqual({ className, attrs: { class: className, ...attrs }, style: attrs.style ?? '' });
       }
+    }
+  });
+
+  it('applies the defaults where document.cookie throws (sandboxed iframe), like the script', () => {
+    const prefs = configs.plain!();
+    dirty();
+    const restore = sandbox();
+    try {
+      runScript(prefs);
+      const fromScript = comparable(true);
+      expect(fromScript.attrs).toMatchObject({ class: expect.arrayContaining(['keep', 'system']), 'data-sidebar': 'true' });
+      resetHtml();
+      dirty();
+      reapply(prefsScript(prefs));
+      expect(comparable(true)).toEqual(fromScript);
+    } finally {
+      restore();
     }
   });
 

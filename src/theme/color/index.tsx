@@ -35,8 +35,8 @@ const SOURCE =
   "while(i--)if(!(t=n[i].text).indexOf('(function(k,l,a,m,d,f,s,c){')){" +
   '(function(k,l,a,m,d,f,s,c){var x,h,y;' +
   // from the theme script
-  "if(!f){x=('; '+document.cookie).split('; '+k+'=')[1];" +
-  "try{x=x!=null?decodeURIComponent(x.split(';')[0].replace(/^\"(.*)\"$/,'$1')):localStorage.getItem(l)}catch(e){x=null}" +
+  "if(!f){try{x=('; '+document.cookie).split('; '+k+'=')[1];" +
+  "x=x!=null?decodeURIComponent(x.split(';')[0].replace(/^\"(.*)\"$/,'$1')):localStorage.getItem(l)}catch(e){x=null}" +
   "f=x!=null&&{}.hasOwnProperty.call(m,x)?x:d}" +
   "if(f=='system'&&s)f=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';" +
   // the colour

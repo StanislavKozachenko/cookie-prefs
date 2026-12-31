@@ -23,6 +23,17 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** A sandboxed iframe without `allow-same-origin`: `document.cookie` throws. `restore` ends it. */
+const sandbox = () => {
+  const denied = () => {
+    throw new DOMException('The document is sandboxed and lacks the "allow-same-origin" flag.', 'SecurityError');
+  };
+  Object.defineProperty(document, 'cookie', { configurable: true, get: denied, set: denied });
+  return () => {
+    delete (document as { cookie?: string }).cookie;
+  };
+};
+
 /** Run the generated script the way a browser runs an inline script. */
 const run = (prefs: PrefsRecord) => new Function(prefsScript(prefs))();
 
@@ -73,6 +84,21 @@ describe('prefsScript', () => {
     expect(html.getAttribute('data-sidebar')).toBe('true');
     expect(html.style.getPropertyValue('--page-size')).toBe('25');
     expect(html.hasAttribute('data-locale')).toBe(false);
+  });
+
+  it('applies defaults where document.cookie throws (sandboxed iframe)', () => {
+    const prefs = make();
+    run(prefs);
+    const expected = state();
+    resetHtml();
+    const restore = sandbox();
+    try {
+      expect(() => run(prefs)).not.toThrow();
+    } finally {
+      restore();
+    }
+    expect(state()).toEqual(expected);
+    expect(html.getAttribute('data-sidebar')).toBe('true');
   });
 
   it('applies cookie values with value maps and swaps enum classes', () => {
